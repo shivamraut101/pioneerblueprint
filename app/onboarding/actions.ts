@@ -3,9 +3,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 
-// Define a type for our analysis result for robust type safety.
 type AnalysisResult = {
   inferred_niche: string;
   inferred_audience: string;
@@ -13,6 +11,7 @@ type AnalysisResult = {
   tone_of_voice: string;
 };
 
+// This function analyzes the channel URL using the Gemini API.
 export async function analyzeChannel(
   formData: FormData
 ): Promise<{ data?: AnalysisResult; error?: string }> {
@@ -46,30 +45,39 @@ export async function analyzeChannel(
     return { data: analysisResult };
   } catch (error) {
     console.error("[Server Action] An error occurred during AI analysis:", error);
-    return { error: "Failed to analyze the channel. Please ensure the URL is correct or try again." };
+    return { error: "Failed to analyze the channel. Please ensure the URL is correct." };
   }
 }
 
-
-export async function confirmAndSaveProfile(analysisData: AnalysisResult) {
-  // --- START DEBUGGING ---
-  console.log("\n--- Debugging Server Action: confirmAndSaveProfile ---");
-  console.log("1. Server action was successfully invoked.");
-  console.log("2. Received analysis data:", analysisData);
-  // --- END DEBUGGING ---
-  const supabase = createClient(cookies());
-  
+// This function saves the profile data, including the extracted username.
+export async function confirmAndSaveProfile(
+  analysisData: AnalysisResult,
+  channelUrl: string // It now accepts the channelUrl
+) {
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    console.error("3. Error: No authenticated user found. User must be logged in to save a profile.");
     return { error: "You must be logged in to save a profile." };
   }
 
-  console.log(`3. Found authenticated user: ${user.id}`);
+  // --- Logic to extract username from URL ---
+  let username = null;
+  try {
+    // Handles URLs like https://www.youtube.com/@VarunMayya
+    if (channelUrl.includes('/@')) {
+      username = channelUrl.split('/@')[1].split('/')[0];
+    }
+    // You could add more logic here for other URL formats like /channel/ or /c/
+  } catch (e) {
+    console.error("Could not parse username from channel URL:", e);
+  }
+  console.log(`[Server Action] Extracted username: ${username}`);
+  // --- End of username logic ---
 
   const profileData = {
     id: user.id,
+    username: username, // Save the newly extracted username
     inferred_niche: analysisData.inferred_niche,
     inferred_audience: analysisData.inferred_audience,
     content_pillars: analysisData.content_pillars,
@@ -77,20 +85,15 @@ export async function confirmAndSaveProfile(analysisData: AnalysisResult) {
     updated_at: new Date().toISOString(),
   };
 
-  console.log("4. Attempting to save the following data to Supabase:", profileData);
-
   const { error } = await supabase
     .from('profiles')
     .update(profileData)
     .eq('id', user.id);
 
   if (error) {
-    console.error("5. Supabase Error! Failed to save profile:", error);
+    console.error("[Server Action] Error saving profile:", error);
     return { error: "Could not save your profile. Please try again." };
   }
 
-  console.log("5. Profile saved successfully!");
-  
-  // On success, redirect the user to their new dashboard.
   redirect('/dashboard');
 }

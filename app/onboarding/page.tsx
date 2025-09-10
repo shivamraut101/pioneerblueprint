@@ -12,6 +12,7 @@ type AnalysisResult = {
 };
 
 export default function OnboardingPage() {
+  const [channelUrl, setChannelUrl] = useState(''); // Keeps track of the URL input
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
@@ -31,28 +32,20 @@ export default function OnboardingPage() {
   };
 
   const handleConfirmAndSave = async () => {
-    // --- START DEBUGGING ---
-    console.log("--- Debugging Confirm Button ---");
-    console.log("1. 'Confirm & Build My Blueprint' button was clicked.");
-
-    if (!analysisResult) {
-      console.error("2. Error: No analysis result found in state. Cannot save.");
-      alert("Something went wrong, the analysis result is missing. Please try analyzing again.");
-      return;
-    }
-    
-    console.log("2. Analysis data is present. Preparing to send to server:", analysisResult);
-    // --- END DEBUGGING ---
+    if (!analysisResult || !channelUrl) {
+        alert("Missing analysis data or channel URL. Please analyze a channel first.");
+        return;
+    };
 
     setIsSaving(true);
-    const result = await confirmAndSaveProfile(analysisResult);
+    // Pass BOTH the analysis data and the channel URL to the server action
+    const result = await confirmAndSaveProfile(analysisResult, channelUrl);
     
     if (result?.error) {
       setIsSaving(false);
-      console.error("4. Received an error from the server action:", result.error);
-      alert(`An error occurred while saving: ${result.error}`);
+      alert(result.error);
     }
-    // A successful call will automatically redirect, so we don't need a success message here.
+    // A successful call will automatically redirect, so no "else" is needed here.
   };
 
   return (
@@ -75,7 +68,9 @@ export default function OnboardingPage() {
                 <input 
                     id="channelUrl" 
                     name="channelUrl" 
-                    type="url" 
+                    type="url"
+                    value={channelUrl} // Bind the input's value to our state
+                    onChange={(e) => setChannelUrl(e.target.value)} // Update state whenever the user types
                     placeholder="https://www.youtube.com/@yourchannel" 
                     className="w-full px-4 py-3 rounded-lg bg-gray-900 border border-gray-600 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" 
                     required 
@@ -94,7 +89,7 @@ export default function OnboardingPage() {
         {analysisResult && (
           <div className="mt-8 p-8 rounded-2xl bg-gray-900 border border-gray-700 animate-fade-in">
               <h3 className="text-2xl font-bold text-white mb-4">Analysis Complete!</h3>
-              <p className="text-gray-400 mb-6">Here&apos;s what we learned. Does this look right? You can edit this on your dashboard later.</p>
+              <p className="text-gray-400 mb-6">Here&apos;s what we learned about your channel. Does this look right? You can edit this on your dashboard later.</p>
               <div className="space-y-4 text-left">
                   <div><p className="font-semibold text-indigo-400">Inferred Niche:</p><p className="text-gray-300">{analysisResult.inferred_niche}</p></div>
                   <div><p className="font-semibold text-indigo-400">Likely Audience:</p><p className="text-gray-300">{analysisResult.inferred_audience}</p></div>
