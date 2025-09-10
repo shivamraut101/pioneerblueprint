@@ -1,9 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { UserIcon, SparklesIcon } from '@heroicons/react/24/solid';
+import { UserIcon, SparklesIcon, DocumentTextIcon, Cog6ToothIcon } from '@heroicons/react/24/solid';
 import Link from "next/link";
+import { Inter } from "next/font/google";
 
-// This layout component will wrap all pages inside the (app) group.
+const inter = Inter({ subsets: ["latin"] });
+
 export default async function AppLayout({
   children,
 }: {
@@ -12,14 +14,12 @@ export default async function AppLayout({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  // Protect the entire app group. If no user, redirect to login.
   if (!user) {
     redirect('/login');
   }
 
   return (
-    <div className="bg-[#050816] min-h-screen text-[#e5e7eb] flex">
-      {/* Sidebar Navigation */}
+    <div className={`${inter.className} bg-[#0A0F1E] min-h-screen text-[#e5e7eb] flex`}>
       <aside className="w-64 bg-black/30 p-6 border-r border-gray-800 flex-shrink-0 hidden md:flex flex-col">
         <div className="text-2xl font-bold mb-10">
             <Link href="/dashboard">
@@ -35,14 +35,20 @@ export default async function AppLayout({
                 <SparklesIcon className="w-5 h-5" />
                 <span>AI Content Lab</span>
             </Link>
-            {/* Future links can be added here */}
+            <Link href="/my-content" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors">
+                <DocumentTextIcon className="w-5 h-5" />
+                <span>My Content</span>
+            </Link>
+            {/* --- ADD THIS NEW LINK --- */}
+            <Link href="/settings" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors">
+                <Cog6ToothIcon className="w-5 h-5" />
+                <span>Settings</span>
+            </Link>
         </nav>
         <div className="mt-auto">
             <div className="text-sm text-gray-400">{user.email}</div>
         </div>
       </aside>
-
-      {/* Main Content Area */}
       <main className="flex-1 p-6 md:p-12 overflow-y-auto">
         {children}
       </main>
