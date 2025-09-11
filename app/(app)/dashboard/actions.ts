@@ -28,6 +28,11 @@ type RepurposedContent = {
   twitter_thread: string;
 };
 
+type SocialPosts = {
+  linkedin_post: string;
+  twitter_post: string;
+};
+
 // --- CORE CONTENT LAB ACTIONS ---
 
 export async function generateContentIdeas(
@@ -637,5 +642,117 @@ export async function reiterateRepurposedContent(
   } catch (error) {
     console.error("Error reiterating repurposed content:", error);
     return { error: "Failed to reiterate the content." };
+  }
+}
+
+/**
+ * Drafts promotional social media posts for a video.
+ */
+export async function draftSocialPosts(
+  ideaTitle: string,
+  scriptContent: string
+): Promise<{ data?: SocialPosts; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    
+    // This prompt is a direct, dynamic translation of the one from your base code.
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a savvy social media manager for a YouTube creator. Your goal is to create posts that generate curiosity and drive clicks to the full video.
+      The creator's channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Tone of Voice: ${profile.tone_of_voice}
+
+      **VIDEO DETAILS:**
+      ---
+      - Title: "${ideaTitle}"
+      - Synopsis: "${scriptContent.substring(0, 400)}..."
+      ---
+      
+      **TASK:**
+      Based on the video details, create a set of promotional posts.
+      Your response MUST be a valid JSON object with ONLY the following keys:
+      1.  "linkedin_post": A professional and insightful post for LinkedIn, aimed at professionals in the niche. End with a question to drive engagement and a call-to-action to watch the video.
+      2.  "twitter_post": A short, punchy, and engaging post for Twitter/X. It should have a strong hook and include 3-4 relevant hashtags.
+    `;
+    const result = await model.generateContent(prompt);
+    const posts: SocialPosts = JSON.parse(result.response.text());
+    return { data: posts };
+  } catch (error) {
+    console.error("Error drafting social posts:", error);
+    return { error: "Failed to draft social posts." };
+  }
+}
+
+/**
+ * Saves or updates social posts for a project.
+ */
+export async function saveSocialPosts(contentId: string, posts: SocialPosts) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { error } = await supabase
+    .from('generated_content')
+    .update({ social_posts: posts, updated_at: new Date().toISOString() })
+    .eq('id', contentId)
+    .eq('user_id', user.id);
+
+  if (error) {
+    console.error("Error saving social posts:", error);
+    return { error: "Could not save your social posts." };
+  }
+  revalidatePath(`/my-content/${contentId}`);
+  return { success: true };
+}
+
+/**
+ * Refines existing social posts based on user feedback.
+ */
+export async function reiterateSocialPosts(
+  currentPosts: SocialPosts,
+  advisePrompt: string,
+  ideaTitle: string
+): Promise<{ data?: SocialPosts; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are an expert social media copy editor. A creator needs you to refine existing promotional posts.
+      Their channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Tone of Voice: ${profile.tone_of_voice}
+
+      **VIDEO TITLE:** "${ideaTitle}"
+
+      **EXISTING SOCIAL POSTS:**
+      ---
+      ${JSON.stringify(currentPosts, null, 2)}
+      ---
+
+      **TASK:**
+      Refine the social posts above based on the creator's following instruction: "${advisePrompt}".
+      Rewrite both posts, incorporating the feedback. The output must be a new, complete JSON object with the exact same structure ("linkedin_post", "twitter_post").
+    `;
+    const result = await model.generateContent(prompt);
+    const newPosts: SocialPosts = JSON.parse(result.response.text());
+    return { data: newPosts };
+  } catch (error) {
+    console.error("Error reiterating social posts:", error);
+    return { error: "Failed to reiterate the social posts." };
   }
 }

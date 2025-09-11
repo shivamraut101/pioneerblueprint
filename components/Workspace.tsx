@@ -17,7 +17,10 @@ import {
   reiterateSEOPack,
   repurposeForText,
   saveRepurposedContent,
-  reiterateRepurposedContent
+  reiterateRepurposedContent,
+  draftSocialPosts,
+  saveSocialPosts,
+  reiterateSocialPosts
 } from "@/app/(app)/dashboard/actions";
 
 import { Button } from "@/components/ui/button";
@@ -26,13 +29,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
-import { Loader2, Sparkles, Image as ImageIcon, Film, Users, Search, Newspaper } from "lucide-react";
+import { Loader2, Sparkles, Image as ImageIcon, Film, Users, Search, Newspaper, Send } from "lucide-react";
 
 // --- TYPE DEFINITIONS ---
-type RepurposedContent = {
-  linkedin_article: string;
-  twitter_thread: string;
-};
+type SocialPosts = { linkedin_post: string; twitter_post: string; };
+type RepurposedContent = { linkedin_article: string; twitter_thread: string; };
 type SEOPack = {
   suggested_titles: string[];
   seo_description: string;
@@ -47,6 +48,7 @@ type SavedContent = {
   audience_persona?: string | null;
   seo_pack?: SEOPack | null;
   repurposed_content?: RepurposedContent | null;
+  social_posts?: SocialPosts | null;
 };
 type ThumbnailIdea = {
   concept: string;
@@ -91,6 +93,13 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
   const [isReiteratingRepurposed, setIsReiteratingRepurposed] = useState(false);
   const [isSavingRepurposed, setIsSavingRepurposed] = useState(false);
   const [repurposeSaveSuccess, setRepurposeSaveSuccess] = useState(false);
+  
+  const [socialPosts, setSocialPosts] = useState<SocialPosts | null>(initialContent.social_posts || null);
+  const [isGeneratingSocial, setIsGeneratingSocial] = useState(false);
+  const [socialIterationPrompt, setSocialIterationPrompt] = useState('');
+  const [isReiteratingSocial, setIsReiteratingSocial] = useState(false);
+  const [isSavingSocial, setIsSavingSocial] = useState(false);
+  const [socialSaveSuccess, setSocialSaveSuccess] = useState(false);
 
   // --- HANDLER FUNCTIONS ---
   const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -202,12 +211,11 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     }
     setIsSavingSEO(false);
   };
-
+  
   const handleRepurposeGeneration = async () => {
     setIsGeneratingRepurposed(true);
     const result = await repurposeForText(initialContent.source_idea_title, editableContent);
-    if (result.data) setRepurposedContent(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setRepurposedContent(result.data); else if (result.error) alert(result.error);
     setIsGeneratingRepurposed(false);
   };
 
@@ -216,8 +224,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     if (!repurposedContent || !repurposeIterationPrompt) return;
     setIsReiteratingRepurposed(true);
     const result = await reiterateRepurposedContent(repurposedContent, repurposeIterationPrompt, initialContent.source_idea_title);
-    if (result.data) setRepurposedContent(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setRepurposedContent(result.data); else if (result.error) alert(result.error);
     setRepurposeIterationPrompt('');
     setIsReiteratingRepurposed(false);
   };
@@ -227,13 +234,40 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsSavingRepurposed(true);
     setRepurposeSaveSuccess(false);
     const result = await saveRepurposedContent(initialContent.id, repurposedContent);
-    if (result.error) {
-      alert(result.error);
-    } else {
+    if (result.error) alert(result.error); else {
       setRepurposeSaveSuccess(true);
       setTimeout(() => setRepurposeSaveSuccess(false), 2000);
     }
     setIsSavingRepurposed(false);
+  };
+  
+  const handleSocialPostsGeneration = async () => {
+    setIsGeneratingSocial(true);
+    const result = await draftSocialPosts(initialContent.source_idea_title, editableContent);
+    if (result.data) setSocialPosts(result.data); else if (result.error) alert(result.error);
+    setIsGeneratingSocial(false);
+  };
+
+  const handleSocialPostsReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!socialPosts || !socialIterationPrompt) return;
+    setIsReiteratingSocial(true);
+    const result = await reiterateSocialPosts(socialPosts, socialIterationPrompt, initialContent.source_idea_title);
+    if (result.data) setSocialPosts(result.data); else if (result.error) alert(result.error);
+    setSocialIterationPrompt('');
+    setIsReiteratingSocial(false);
+  };
+
+  const handleSaveSocialPosts = async () => {
+    if (!socialPosts) return;
+    setIsSavingSocial(true);
+    setSocialSaveSuccess(false);
+    const result = await saveSocialPosts(initialContent.id, socialPosts);
+    if (result.error) alert(result.error); else {
+      setSocialSaveSuccess(true);
+      setTimeout(() => setSocialSaveSuccess(false), 2000);
+    }
+    setIsSavingSocial(false);
   };
 
   return (
@@ -244,13 +278,14 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
       </header>
 
       <Tabs defaultValue="script" className="w-full">
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="script">Script</TabsTrigger>
           <TabsTrigger value="shorts">Shorts/Reels</TabsTrigger>
           <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>
           <TabsTrigger value="audience">Audience</TabsTrigger>
           <TabsTrigger value="seo">SEO</TabsTrigger>
           <TabsTrigger value="repurpose">Repurpose</TabsTrigger>
+          <TabsTrigger value="social">Social Posts</TabsTrigger>
         </TabsList>
 
         <TabsContent value="script" className="mt-4">
@@ -265,139 +300,49 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
         </TabsContent>
         
         <TabsContent value="shorts" className="mt-4">
-          <Card className="bg-card border-border"><CardHeader><CardTitle>AI Shorts/Reels Scriptwriter</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">This tool analyzes your main script to create a punchy, high-retention vertical video adaptation.</CardContent></CardHeader>
-            <CardContent>
-              {isGeneratingShorts ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
-              : shortsScript ? (
-                <div className="h-[50vh] flex flex-col gap-4">
-                  <Textarea value={shortsScript} onChange={(e) => setShortsScript(e.target.value)} className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"/>
-                  <form onSubmit={handleShortsReiteration} className="flex-shrink-0 flex gap-2"><Input value={shortsIterationPrompt} onChange={(e) => setShortsIterationPrompt(e.target.value)} placeholder="e.g., 'Make the hook even faster...'" required /><Button type="submit" disabled={isReiteratingShorts} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form>
-                </div>
-              ) : (
-                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Adapt your main script into a high-retention vertical video.</p><Button onClick={handleShortsGeneration} disabled={isGeneratingShorts} className="cta-button">{isGeneratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Film className="mr-2 h-4 w-4" />Generate Shorts/Reels Script</Button></div>
-              )}
-            </CardContent>
-            {shortsScript && (<CardFooter className="justify-between items-center">{shortsSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Shorts script saved!</p>}<Button onClick={handleSaveShorts} disabled={isSavingShorts} className="cta-button ml-auto">{isSavingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Shorts Script</Button></CardFooter>)}
-          </Card>
+            <Card className="bg-card border-border"><CardHeader><CardTitle>AI Shorts/Reels Scriptwriter</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">This tool analyzes your main script to create a punchy, high-retention vertical video adaptation.</CardContent></CardHeader><CardContent>{isGeneratingShorts ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) : shortsScript ? (<div className="h-[50vh] flex flex-col gap-4"><Textarea value={shortsScript} onChange={(e) => setShortsScript(e.target.value)} className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"/><form onSubmit={handleShortsReiteration} className="flex-shrink-0 flex gap-2"><Input value={shortsIterationPrompt} onChange={(e) => setShortsIterationPrompt(e.target.value)} placeholder="e.g., 'Make the hook even faster...'" required /><Button type="submit" disabled={isReiteratingShorts} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form></div>) : (<div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Adapt your main script into a high-retention vertical video.</p><Button onClick={handleShortsGeneration} disabled={isGeneratingShorts} className="cta-button">{isGeneratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Film className="mr-2 h-4 w-4" />Generate Shorts/Reels Script</Button></div>)}</CardContent>{shortsScript && (<CardFooter className="justify-between items-center">{shortsSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Shorts script saved!</p>}<Button onClick={handleSaveShorts} disabled={isSavingShorts} className="cta-button ml-auto">{isSavingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Shorts Script</Button></CardFooter>)}</Card>
         </TabsContent>
 
         <TabsContent value="thumbnails" className="mt-4">
-          <Card className="bg-card border-border"><CardHeader><CardTitle>AI Thumbnail Strategist</CardTitle></CardHeader>
-            <CardContent className="min-h-[60vh] flex flex-col justify-center">
-              {isGeneratingThumbs ? (<div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
-              : thumbnailIdeas.length === 0 ? (
-                <div className="text-center py-12"><p className="text-muted-foreground mb-4">Generate high-CTR thumbnail concepts for your video.</p><Button onClick={handleThumbnailGeneration} disabled={isGeneratingThumbs} className="cta-button"><Sparkles className="mr-2 h-4 w-4" />Generate Thumbnail Ideas</Button></div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{thumbnailIdeas.map((thumb, index) => (<Card key={index} className="bg-background"><CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ImageIcon className="w-5 h-5 text-accent"/> Concept {index + 1}</CardTitle></CardHeader><CardContent><p className="font-semibold">{thumb.concept}</p><p className="text-sm text-muted-foreground mt-2"><strong>Elements:</strong> {thumb.elements.join(', ')}</p><p className="text-sm text-muted-foreground mt-1"><strong>Emotion:</strong> {thumb.emotion}</p></CardContent></Card>))}</div>
-              )}
-            </CardContent>
-          </Card>
+            <Card className="bg-card border-border"><CardHeader><CardTitle>AI Thumbnail Strategist</CardTitle></CardHeader><CardContent className="min-h-[60vh] flex flex-col justify-center">{isGeneratingThumbs ? (<div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) : thumbnailIdeas.length === 0 ? (<div className="text-center py-12"><p className="text-muted-foreground mb-4">Generate high-CTR thumbnail concepts for your video.</p><Button onClick={handleThumbnailGeneration} disabled={isGeneratingThumbs} className="cta-button"><Sparkles className="mr-2 h-4 w-4" />Generate Thumbnail Ideas</Button></div>) : (<div className="grid grid-cols-1 md:grid-cols-3 gap-4">{thumbnailIdeas.map((thumb, index) => (<Card key={index} className="bg-background"><CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ImageIcon className="w-5 h-5 text-accent"/> Concept {index + 1}</CardTitle></CardHeader><CardContent><p className="font-semibold">{thumb.concept}</p><p className="text-sm text-muted-foreground mt-2"><strong>Elements:</strong> {thumb.elements.join(', ')}</p><p className="text-sm text-muted-foreground mt-1"><strong>Emotion:</strong> {thumb.emotion}</p></CardContent></Card>))}</div>)}</CardContent></Card>
         </TabsContent>
         
         <TabsContent value="audience" className="mt-4">
-           <Card className="bg-card border-border"><CardHeader><CardTitle>AI Audience Persona Generator</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Define and refine a hyper-specific persona for this video to guide your editing, packaging, and promotion.</CardContent></CardHeader>
-            <CardContent>
-              {isDefiningAudience ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
-              : audiencePersona ? (
-                <div className="h-[50vh] flex flex-col gap-4">
-                  <Textarea value={audiencePersona} onChange={(e) => setAudiencePersona(e.target.value)} className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"/>
-                  <form onSubmit={handleAudienceReiteration} className="flex-shrink-0 flex gap-2"><Input value={audienceIterationPrompt} onChange={(e) => setAudienceIterationPrompt(e.target.value)} placeholder="e.g., 'Make this persona more focused on startups...'" required /><Button type="submit" disabled={isReiteratingAudience} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form>
-                </div>
-              ) : (
-                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Get a detailed breakdown of the ideal viewer for this specific video.</p><Button onClick={handleAudienceDefinition} disabled={isDefiningAudience} className="cta-button">{isDefiningAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Users className="mr-2 h-4 w-4" />Define Target Audience</Button></div>
-              )}
-            </CardContent>
-            {audiencePersona && (<CardFooter className="justify-between items-center">{audienceSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Audience persona saved!</p>}<Button onClick={handleSaveAudience} disabled={isSavingAudience} className="cta-button ml-auto">{isSavingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Audience Persona</Button></CardFooter>)}
-          </Card>
+           <Card className="bg-card border-border"><CardHeader><CardTitle>AI Audience Persona Generator</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Define and refine a hyper-specific persona for this video to guide your editing, packaging, and promotion.</CardContent></CardHeader><CardContent>{isDefiningAudience ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) : audiencePersona ? (<div className="h-[50vh] flex flex-col gap-4"><Textarea value={audiencePersona} onChange={(e) => setAudiencePersona(e.target.value)} className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"/><form onSubmit={handleAudienceReiteration} className="flex-shrink-0 flex gap-2"><Input value={audienceIterationPrompt} onChange={(e) => setAudienceIterationPrompt(e.target.value)} placeholder="e.g., 'Make this persona more focused on startups...'" required /><Button type="submit" disabled={isReiteratingAudience} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form></div>) : (<div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Get a detailed breakdown of the ideal viewer for this specific video.</p><Button onClick={handleAudienceDefinition} disabled={isDefiningAudience} className="cta-button">{isDefiningAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Users className="mr-2 h-4 w-4" />Define Target Audience</Button></div>)}</CardContent>{audiencePersona && (<CardFooter className="justify-between items-center">{audienceSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Audience persona saved!</p>}<Button onClick={handleSaveAudience} disabled={isSavingAudience} className="cta-button ml-auto">{isSavingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Audience Persona</Button></CardFooter>)}</Card>
         </TabsContent>
         
         <TabsContent value="seo" className="mt-4">
-          <Card className="bg-card border-border"><CardHeader><CardTitle>AI SEO Optimizer</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Generate a complete SEO package for your video, including titles, a description, keywords, and hashtags to maximize discovery.</CardContent></CardHeader>
-            <CardContent>
-              {isGeneratingSEO ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>)
-              : seoPack ? (
-                <div className="space-y-6">
-                  <div><Label className="text-base font-semibold">Suggested Titles</Label><div className="mt-2 space-y-2">{seoPack.suggested_titles.map((title, i) => <p key={i} className="text-sm p-3 bg-background rounded-md border">{title}</p>)}</div></div>
-                  <div><Label className="text-base font-semibold">SEO Description</Label><Textarea value={seoPack.seo_description} readOnly className="text-sm mt-2 p-3 bg-background rounded-md border whitespace-pre-wrap h-40 resize-none" /></div>
-                  <div><Label className="text-base font-semibold">Keywords</Label><div className="mt-2 flex flex-wrap gap-2">{seoPack.keywords.map((kw, i) => <span key={i} className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full">{kw}</span>)}</div></div>
-                  <div><Label className="text-base font-semibold">Hashtags</Label><div className="mt-2 flex flex-wrap gap-2">{seoPack.hashtags.map((tag, i) => <span key={i} className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full">{tag}</span>)}</div></div>
-                  <form onSubmit={handleSEOReiteration} className="pt-6 border-t"><Label className="text-base font-semibold">Refine SEO Pack</Label><div className="flex gap-2 mt-2"><Input value={seoIterationPrompt} onChange={(e) => setSeoIterationPrompt(e.target.value)} placeholder="e.g., 'Make the titles more intriguing...'" required /><Button type="submit" disabled={isReiteratingSEO} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></div></form>
-                </div>
-              ) : (
-                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
-                  <p className="text-muted-foreground mb-4">Get a complete SEO package to help your video get discovered.</p>
-                  <Button onClick={handleSEOGeneration} disabled={isGeneratingSEO} className="cta-button">{isGeneratingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Search className="mr-2 h-4 w-4" />Generate SEO Pack</Button>
-                </div>
-              )}
-            </CardContent>
-            {seoPack && (<CardFooter className="justify-between items-center">{seoSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">SEO Pack saved!</p>}<Button onClick={handleSaveSEO} disabled={isSavingSEO} className="cta-button ml-auto">{isSavingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save SEO Pack</Button></CardFooter>)}
-          </Card>
+          <Card className="bg-card border-border"><CardHeader><CardTitle>AI SEO Optimizer</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Generate a complete SEO package for your video, including titles, a description, keywords, and hashtags to maximize discovery.</CardContent></CardHeader><CardContent>{isGeneratingSEO ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) : seoPack ? (<div className="space-y-6"><div><Label className="text-base font-semibold">Suggested Titles</Label><div className="mt-2 space-y-2">{seoPack.suggested_titles.map((title, i) => <p key={i} className="text-sm p-3 bg-background rounded-md border">{title}</p>)}</div></div><div><Label className="text-base font-semibold">SEO Description</Label><Textarea value={seoPack.seo_description} readOnly className="text-sm mt-2 p-3 bg-background rounded-md border whitespace-pre-wrap h-40 resize-none" /></div><div><Label className="text-base font-semibold">Keywords</Label><div className="mt-2 flex flex-wrap gap-2">{seoPack.keywords.map((kw, i) => <span key={i} className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full">{kw}</span>)}</div></div><div><Label className="text-base font-semibold">Hashtags</Label><div className="mt-2 flex flex-wrap gap-2">{seoPack.hashtags.map((tag, i) => <span key={i} className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full">{tag}</span>)}</div></div><form onSubmit={handleSEOReiteration} className="pt-6 border-t"><Label className="text-base font-semibold">Refine SEO Pack</Label><div className="flex gap-2 mt-2"><Input value={seoIterationPrompt} onChange={(e) => setSeoIterationPrompt(e.target.value)} placeholder="e.g., 'Make the titles more intriguing...'" required /><Button type="submit" disabled={isReiteratingSEO} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></div></form></div>) : (<div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Get a complete SEO package to help your video get discovered.</p><Button onClick={handleSEOGeneration} disabled={isGeneratingSEO} className="cta-button">{isGeneratingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Search className="mr-2 h-4 w-4" />Generate SEO Pack</Button></div>)}</CardContent>{seoPack && (<CardFooter className="justify-between items-center">{seoSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">SEO Pack saved!</p>}<Button onClick={handleSaveSEO} disabled={isSavingSEO} className="cta-button ml-auto">{isSavingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save SEO Pack</Button></CardFooter>)}</Card>
         </TabsContent>
-
+        
         <TabsContent value="repurpose" className="mt-4">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>AI Content Repurposer</CardTitle>
-              <CardDescription>
-                Turn your video script into engaging text-based content to maximize its reach across platforms.
-              </CardDescription>
-            </CardHeader>
+          <Card className="bg-card border-border"><CardHeader><CardTitle>AI Content Repurposer</CardTitle><CardDescription>Turn your video script into engaging text-based content to maximize its reach across platforms.</CardDescription></CardHeader><CardContent>{isGeneratingRepurposed ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) : repurposedContent ? (<div className="space-y-4"><Tabs defaultValue="linkedin" className="w-full"><TabsList className="grid w-full grid-cols-2"><TabsTrigger value="linkedin">LinkedIn Article</TabsTrigger><TabsTrigger value="twitter">Twitter/X Thread</TabsTrigger></TabsList><TabsContent value="linkedin" className="mt-2"><Textarea value={repurposedContent.linkedin_article} onChange={(e) => setRepurposedContent({...repurposedContent, linkedin_article: e.target.value})} className="h-64 resize-none bg-background text-base prose prose-invert max-w-none"/></TabsContent><TabsContent value="twitter" className="mt-2"><Textarea value={repurposedContent.twitter_thread} onChange={(e) => setRepurposedContent({...repurposedContent, twitter_thread: e.target.value})} className="h-64 resize-none bg-background text-base prose prose-invert max-w-none"/></TabsContent></Tabs><form onSubmit={handleRepurposeReiteration} className="pt-6 border-t"><Label className="text-base font-semibold">Refine Repurposed Content</Label><div className="flex gap-2 mt-2"><Input value={repurposeIterationPrompt} onChange={(e) => setRepurposeIterationPrompt(e.target.value)} placeholder="e.g., 'Make the Twitter thread more provocative...'" required /><Button type="submit" disabled={isReiteratingRepurposed} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></div></form></div>) : (<div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Extend your video's reach by turning it into a LinkedIn article and a Twitter thread.</p><Button onClick={handleRepurposeGeneration} disabled={isGeneratingRepurposed} className="cta-button">{isGeneratingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Newspaper className="mr-2 h-4 w-4" />Repurpose for Text</Button></div>)}</CardContent>{repurposedContent && (<CardFooter className="justify-between items-center">{repurposeSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Content saved!</p>}<Button onClick={handleSaveRepurposed} disabled={isSavingRepurposed} className="cta-button ml-auto">{isSavingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Repurposed Content</Button></CardFooter>)}</Card>
+        </TabsContent>
+        
+        <TabsContent value="social" className="mt-4">
+          <Card className="bg-card border-border"><CardHeader><CardTitle>AI Social Post Drafter</CardTitle><CardDescription>Generate short, promotional posts to drive traffic to your main video.</CardDescription></CardHeader>
             <CardContent>
-              {isGeneratingRepurposed ? (
-                <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
-              ) : repurposedContent ? (
+              {isGeneratingSocial ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
+              : socialPosts ? (
                 <div className="space-y-4">
-                  <Tabs defaultValue="linkedin" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="linkedin">LinkedIn Article</TabsTrigger>
-                      <TabsTrigger value="twitter">Twitter/X Thread</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="linkedin" className="mt-2">
-                      <Textarea 
-                        value={repurposedContent.linkedin_article}
-                        onChange={(e) => setRepurposedContent({...repurposedContent, linkedin_article: e.target.value})}
-                        className="h-64 resize-none bg-background text-base prose prose-invert max-w-none"
-                      />
-                    </TabsContent>
-                    <TabsContent value="twitter" className="mt-2">
-                      <Textarea 
-                        value={repurposedContent.twitter_thread}
-                        onChange={(e) => setRepurposedContent({...repurposedContent, twitter_thread: e.target.value})}
-                        className="h-64 resize-none bg-background text-base prose prose-invert max-w-none"
-                      />
-                    </TabsContent>
+                  <Tabs defaultValue="linkedin_post" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="linkedin_post">LinkedIn</TabsTrigger><TabsTrigger value="twitter_post">Twitter/X</TabsTrigger></TabsList>
+                    <TabsContent value="linkedin_post" className="mt-2"><Textarea value={socialPosts.linkedin_post} onChange={(e) => setSocialPosts({...socialPosts, linkedin_post: e.target.value})} className="h-48 resize-none bg-background text-base prose prose-invert max-w-none"/></TabsContent>
+                    <TabsContent value="twitter_post" className="mt-2"><Textarea value={socialPosts.twitter_post} onChange={(e) => setSocialPosts({...socialPosts, twitter_post: e.target.value})} className="h-48 resize-none bg-background text-base prose prose-invert max-w-none"/></TabsContent>
                   </Tabs>
-                  <form onSubmit={handleRepurposeReiteration} className="pt-6 border-t">
-                    <Label className="text-base font-semibold">Refine Repurposed Content</Label>
-                    <div className="flex gap-2 mt-2">
-                      <Input value={repurposeIterationPrompt} onChange={(e) => setRepurposeIterationPrompt(e.target.value)} placeholder="e.g., 'Make the Twitter thread more provocative...'" required />
-                      <Button type="submit" disabled={isReiteratingRepurposed} variant="secondary" className="bg-green-600 hover:bg-green-500">
-                        {isReiteratingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Refine
-                      </Button>
-                    </div>
+                  <form onSubmit={handleSocialPostsReiteration} className="pt-6 border-t">
+                    <Label className="text-base font-semibold">Refine Social Posts</Label>
+                    <div className="flex gap-2 mt-2"><Input value={socialIterationPrompt} onChange={(e) => setSocialIterationPrompt(e.target.value)} placeholder="e.g., 'Make the LinkedIn post more formal...'" required /><Button type="submit" disabled={isReiteratingSocial} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingSocial && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></div>
                   </form>
                 </div>
               ) : (
-                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
-                  <p className="text-muted-foreground mb-4">Extend your video's reach by turning it into a LinkedIn article and a Twitter thread.</p>
-                  <Button onClick={handleRepurposeGeneration} disabled={isGeneratingRepurposed} className="cta-button">
-                    {isGeneratingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    <Newspaper className="mr-2 h-4 w-4" />
-                    Repurpose for Text
-                  </Button>
+                <div className="text-center py-12 min-h-[40vh] flex flex-col justify-center items-center">
+                  <p className="text-muted-foreground mb-4">Generate short, punchy posts to promote your video on social media.</p>
+                  <Button onClick={handleSocialPostsGeneration} disabled={isGeneratingSocial} className="cta-button">{isGeneratingSocial && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Send className="mr-2 h-4 w-4" />Draft Social Posts</Button>
                 </div>
               )}
             </CardContent>
-            {repurposedContent && (
-              <CardFooter className="justify-between items-center">
-                {repurposeSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Content saved!</p>}
-                <Button onClick={handleSaveRepurposed} disabled={isSavingRepurposed} className="cta-button ml-auto">
-                  {isSavingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save Repurposed Content
-                </Button>
-              </CardFooter>
-            )}
+            {socialPosts && (<CardFooter className="justify-between items-center">{socialSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Social posts saved!</p>}<Button onClick={handleSaveSocialPosts} disabled={isSavingSocial} className="cta-button ml-auto">{isSavingSocial && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Social Posts</Button></CardFooter>)}
           </Card>
         </TabsContent>
       </Tabs>
