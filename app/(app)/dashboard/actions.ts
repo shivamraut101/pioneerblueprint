@@ -16,6 +16,13 @@ type ThumbnailIdea = {
   emotion: string;
 };
 
+type SEOPack = {
+  suggested_titles: string[];
+  seo_description: string;
+  keywords: string[];
+  hashtags: string[];
+};
+
 // --- CORE CONTENT LAB ACTIONS ---
 
 export async function generateContentIdeas(
@@ -394,5 +401,124 @@ export async function reiterateAudiencePersona(
   } catch (error) {
     console.error("Error reiterating audience persona:", error);
     return { error: "Failed to reiterate the audience persona." };
+  }
+}
+
+/**
+ * Generates an SEO Pack (Titles, Description, Keywords, Hashtags) for a video.
+ */
+export async function optimizeSEO(
+  ideaTitle: string,
+  scriptContent: string
+): Promise<{ data?: SEOPack; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    
+    // This prompt is a direct, dynamic translation of the one from your base code.
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a world-class YouTube SEO expert and copywriter.
+      The creator's channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Target Audience: ${profile.inferred_audience}
+
+      **VIDEO DETAILS:**
+      ---
+      - Working Title: "${ideaTitle}"
+      - Script Outline: "${scriptContent}"
+      ---
+      
+      **TASK:**
+      Based on the video details and channel profile, generate a complete SEO package to maximize discoverability and clicks.
+      Your response MUST be a valid JSON object with ONLY the following keys:
+      1.  "suggested_titles": An array of 3-5 high-CTR, keyword-rich title variations.
+      2.  "seo_description": A 2-3 paragraph YouTube video description, optimized with relevant keywords from the script.
+      3.  "keywords": An array of 10-15 relevant long-tail keywords and search terms.
+      4.  "hashtags": An array of 5-7 relevant hashtags for YouTube.
+    `;
+    const result = await model.generateContent(prompt);
+    const seoPack: SEOPack = JSON.parse(result.response.text());
+    return { data: seoPack };
+  } catch (error) {
+    console.error("Error optimizing SEO:", error);
+    return { error: "Failed to generate the SEO pack." };
+  }
+}
+
+/**
+ * Saves or updates an SEO Pack for a piece of content.
+ */
+export async function saveSEOPack(contentId: string, seoPack: SEOPack) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { error } = await supabase
+    .from('generated_content')
+    .update({ seo_pack: seoPack, updated_at: new Date().toISOString() })
+    .eq('id', contentId)
+    .eq('user_id', user.id);
+
+  if (error) {
+    console.error("Error saving SEO pack:", error);
+    return { error: "Could not save your SEO pack." };
+  }
+
+  return { success: true };
+}
+
+/**
+ * Refines an existing SEO Pack based on user feedback.
+ */
+export async function reiterateSEOPack(
+  currentSEOPack: SEOPack,
+  advisePrompt: string,
+  ideaTitle: string,
+  scriptContent: string
+): Promise<{ data?: SEOPack; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are an expert YouTube SEO strategist. A creator needs you to refine an existing SEO package based on their feedback.
+      Their channel profile is:
+     - Niche: ${profile.inferred_niche}
+      - Target Audience: ${profile.inferred_audience}
+
+      **VIDEO DETAILS:**
+      ---
+      - Working Title: "${ideaTitle}"
+      - Script Outline: "${scriptContent}"
+      ---
+
+      **EXISTING SEO PACKAGE:**
+      ---
+      ${JSON.stringify(currentSEOPack, null, 2)}
+      ---
+
+      **TASK:**
+      Refine the SEO package above based on the creator's following instruction: "${advisePrompt}".
+      Rewrite the entire SEO package, incorporating the feedback. The output must be a new, complete JSON object with the exact same structure as the original ("suggested_titles", "seo_description", "keywords", "hashtags").
+    `;
+    const result = await model.generateContent(prompt);
+    const newSEOPack: SEOPack = JSON.parse(result.response.text());
+    return { data: newSEOPack };
+  } catch (error) {
+    console.error("Error reiterating SEO pack:", error);
+    return { error: "Failed to reiterate the SEO pack." };
   }
 }

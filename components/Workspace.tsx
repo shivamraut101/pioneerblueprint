@@ -11,23 +11,34 @@ import {
   saveShortsScript,
   defineTargetAudience,
   saveAudiencePersona,
-  reiterateAudiencePersona
+  reiterateAudiencePersona,
+  optimizeSEO,
+  saveSEOPack,
+  reiterateSEOPack
 } from "@/app/(app)/dashboard/actions";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
-import { Loader2, Sparkles, Image as ImageIcon, Film, Users } from "lucide-react";
+import { Loader2, Sparkles, Image as ImageIcon, Film, Users, Search } from "lucide-react";
 
 // Type definitions for our data structures
+type SEOPack = {
+  suggested_titles: string[];
+  seo_description: string;
+  keywords: string[];
+  hashtags: string[];
+};
 type SavedContent = {
   id: string;
   source_idea_title: string;
   content: string;
   shorts_script_content?: string | null;
   audience_persona?: string | null;
+  seo_pack?: SEOPack | null;
 };
 type ThumbnailIdea = {
   concept: string;
@@ -36,17 +47,15 @@ type ThumbnailIdea = {
 };
 
 export function Workspace({ initialContent }: { initialContent: SavedContent }) {
-  // State for the main script editor
+  // --- STATE MANAGEMENT ---
   const [editableContent, setEditableContent] = useState(initialContent.content);
   const [iterationPrompt, setIterationPrompt] = useState('');
   const [isReiterating, setIsReiterating] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-
-  // State for the Thumbnail generator
+  
   const [thumbnailIdeas, setThumbnailIdeas] = useState<ThumbnailIdea[]>([]);
   const [isGeneratingThumbs, setIsGeneratingThumbs] = useState(false);
 
-  // State for the Shorts/Reels Workspace
   const [shortsScript, setShortsScript] = useState<string | null>(initialContent.shorts_script_content || null);
   const [isGeneratingShorts, setIsGeneratingShorts] = useState(false);
   const [shortsIterationPrompt, setShortsIterationPrompt] = useState('');
@@ -54,22 +63,27 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
   const [isSavingShorts, setIsSavingShorts] = useState(false);
   const [shortsSaveSuccess, setShortsSaveSuccess] = useState(false);
   
-  // State for the Audience Persona Workspace
   const [audiencePersona, setAudiencePersona] = useState<string | null>(initialContent.audience_persona || null);
   const [isDefiningAudience, setIsDefiningAudience] = useState(false);
   const [audienceIterationPrompt, setAudienceIterationPrompt] = useState('');
   const [isReiteratingAudience, setIsReiteratingAudience] = useState(false);
   const [isSavingAudience, setIsSavingAudience] = useState(false);
   const [audienceSaveSuccess, setAudienceSaveSuccess] = useState(false);
+  
+  const [seoPack, setSeoPack] = useState<SEOPack | null>(initialContent.seo_pack || null);
+  const [isGeneratingSEO, setIsGeneratingSEO] = useState(false);
+  const [seoIterationPrompt, setSeoIterationPrompt] = useState('');
+  const [isReiteratingSEO, setIsReiteratingSEO] = useState(false);
+  const [isSavingSEO, setIsSavingSEO] = useState(false);
+  const [seoSaveSuccess, setSeoSaveSuccess] = useState(false);
 
-  // Handler functions
+  // --- HANDLER FUNCTIONS ---
   const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editableContent || !iterationPrompt) return;
     setIsReiterating(true);
     const result = await reiterateContent(editableContent, iterationPrompt);
-    if (result.data) setEditableContent(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setEditableContent(result.data); else if (result.error) alert(result.error);
     setIterationPrompt('');
     setIsReiterating(false);
   };
@@ -83,16 +97,14 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
   const handleThumbnailGeneration = async () => {
     setIsGeneratingThumbs(true);
     const result = await generateThumbnailIdeas(initialContent.source_idea_title);
-    if (result.data) setThumbnailIdeas(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setThumbnailIdeas(result.data); else if (result.error) alert(result.error);
     setIsGeneratingThumbs(false);
   };
 
   const handleShortsGeneration = async () => {
     setIsGeneratingShorts(true);
     const result = await generateShortsScript(initialContent.source_idea_title, editableContent);
-    if (result.data) setShortsScript(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setShortsScript(result.data); else if (result.error) alert(result.error);
     setIsGeneratingShorts(false);
   };
 
@@ -101,8 +113,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     if (!shortsScript || !shortsIterationPrompt) return;
     setIsReiteratingShorts(true);
     const result = await reiterateShortsScript(shortsScript, shortsIterationPrompt);
-    if (result.data) setShortsScript(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setShortsScript(result.data); else if (result.error) alert(result.error);
     setShortsIterationPrompt('');
     setIsReiteratingShorts(false);
   };
@@ -112,9 +123,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsSavingShorts(true);
     setShortsSaveSuccess(false);
     const result = await saveShortsScript(initialContent.id, shortsScript);
-    if (result.error) {
-      alert(result.error);
-    } else {
+    if (result.error) alert(result.error); else {
       setShortsSaveSuccess(true);
       setTimeout(() => setShortsSaveSuccess(false), 2000);
     }
@@ -124,8 +133,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
   const handleAudienceDefinition = async () => {
     setIsDefiningAudience(true);
     const result = await defineTargetAudience(initialContent.source_idea_title, editableContent);
-    if (result.data) setAudiencePersona(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setAudiencePersona(result.data); else if (result.error) alert(result.error);
     setIsDefiningAudience(false);
   };
 
@@ -134,8 +142,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     if (!audiencePersona || !audienceIterationPrompt) return;
     setIsReiteratingAudience(true);
     const result = await reiterateAudiencePersona(audiencePersona, audienceIterationPrompt);
-    if (result.data) setAudiencePersona(result.data);
-    else if (result.error) alert(result.error);
+    if (result.data) setAudiencePersona(result.data); else if (result.error) alert(result.error);
     setAudienceIterationPrompt('');
     setIsReiteratingAudience(false);
   };
@@ -145,13 +152,40 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsSavingAudience(true);
     setAudienceSaveSuccess(false);
     const result = await saveAudiencePersona(initialContent.id, audiencePersona);
-    if (result.error) {
-      alert(result.error);
-    } else {
+    if (result.error) alert(result.error); else {
       setAudienceSaveSuccess(true);
       setTimeout(() => setAudienceSaveSuccess(false), 2000);
     }
     setIsSavingAudience(false);
+  };
+
+  const handleSEOGeneration = async () => {
+    setIsGeneratingSEO(true);
+    const result = await optimizeSEO(initialContent.source_idea_title, editableContent);
+    if (result.data) setSeoPack(result.data); else if (result.error) alert(result.error);
+    setIsGeneratingSEO(false);
+  };
+
+  const handleSEOReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!seoPack || !seoIterationPrompt) return;
+    setIsReiteratingSEO(true);
+    const result = await reiterateSEOPack(seoPack, seoIterationPrompt, initialContent.source_idea_title, editableContent);
+    if (result.data) setSeoPack(result.data); else if (result.error) alert(result.error);
+    setSeoIterationPrompt('');
+    setIsReiteratingSEO(false);
+  };
+
+  const handleSaveSEO = async () => {
+    if (!seoPack) return;
+    setIsSavingSEO(true);
+    setSeoSaveSuccess(false);
+    const result = await saveSEOPack(initialContent.id, seoPack);
+    if (result.error) alert(result.error); else {
+      setSeoSaveSuccess(true);
+      setTimeout(() => setSeoSaveSuccess(false), 2000);
+    }
+    setIsSavingSEO(false);
   };
 
   return (
@@ -162,178 +196,94 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
       </header>
 
       <Tabs defaultValue="script" className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="script">Script</TabsTrigger>
           <TabsTrigger value="shorts">Shorts/Reels</TabsTrigger>
           <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>
           <TabsTrigger value="audience">Audience</TabsTrigger>
+          <TabsTrigger value="seo">SEO</TabsTrigger>
           <TabsTrigger value="promotion" disabled>Promotion</TabsTrigger>
         </TabsList>
 
-        {/* --- SCRIPT TAB --- */}
         <TabsContent value="script" className="mt-4">
           <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>Script Editor & Refiner</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle>Script Editor & Refiner</CardTitle></CardHeader>
             <CardContent className="h-[50vh] flex flex-col gap-4">
-              <Textarea
-                value={editableContent}
-                onChange={(e) => setEditableContent(e.target.value)}
-                className="flex-grow resize-none bg-background text-base h-full"
-                placeholder="Your script outline will appear here..."
-              />
-              <form onSubmit={handleReiteration} className="flex-shrink-0 flex gap-2">
-                <Input value={iterationPrompt} onChange={(e) => setIterationPrompt(e.target.value)} placeholder="e.g., 'Make the conclusion stronger...'" required />
-                <Button type="submit" disabled={isReiterating} variant="secondary" className="bg-green-600 hover:bg-green-500">
-                  {isReiterating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Refine
-                </Button>
-              </form>
+              <Textarea value={editableContent} onChange={(e) => setEditableContent(e.target.value)} className="flex-grow resize-none bg-background text-base h-full" placeholder="Your script outline..."/>
+              <form onSubmit={handleReiteration} className="flex-shrink-0 flex gap-2"><Input value={iterationPrompt} onChange={(e) => setIterationPrompt(e.target.value)} placeholder="e.g., 'Make the conclusion stronger...'" required /><Button type="submit" disabled={isReiterating} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiterating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form>
             </CardContent>
-            <CardFooter>
-              <Button onClick={handleUpdate} disabled={isUpdating} className="cta-button">
-                {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Script Changes
-              </Button>
-            </CardFooter>
+            <CardFooter><Button onClick={handleUpdate} disabled={isUpdating} className="cta-button">{isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Script Changes</Button></CardFooter>
           </Card>
         </TabsContent>
         
-        {/* --- SHORTS/REELS TAB --- */}
         <TabsContent value="shorts" className="mt-4">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>AI Shorts/Reels Scriptwriter</CardTitle>
-              <CardContent className="pt-4 text-sm text-muted-foreground">
-                This tool analyzes your main script to create a punchy, high-retention vertical video adaptation.
-              </CardContent>
-            </CardHeader>
+          <Card className="bg-card border-border"><CardHeader><CardTitle>AI Shorts/Reels Scriptwriter</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">This tool analyzes your main script to create a punchy, high-retention vertical video adaptation.</CardContent></CardHeader>
             <CardContent>
-              {isGeneratingShorts ? (
-                  <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
-              ) : shortsScript ? (
+              {isGeneratingShorts ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
+              : shortsScript ? (
                 <div className="h-[50vh] flex flex-col gap-4">
-                  <Textarea
-                    value={shortsScript}
-                    onChange={(e) => setShortsScript(e.target.value)}
-                    className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"
-                  />
-                  <form onSubmit={handleShortsReiteration} className="flex-shrink-0 flex gap-2">
-                    <Input value={shortsIterationPrompt} onChange={(e) => setShortsIterationPrompt(e.target.value)} placeholder="e.g., 'Make the hook even faster...'" required />
-                    <Button type="submit" disabled={isReiteratingShorts} variant="secondary" className="bg-green-600 hover:bg-green-500">
-                      {isReiteratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Refine
-                    </Button>
-                  </form>
+                  <Textarea value={shortsScript} onChange={(e) => setShortsScript(e.target.value)} className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"/>
+                  <form onSubmit={handleShortsReiteration} className="flex-shrink-0 flex gap-2"><Input value={shortsIterationPrompt} onChange={(e) => setShortsIterationPrompt(e.target.value)} placeholder="e.g., 'Make the hook even faster...'" required /><Button type="submit" disabled={isReiteratingShorts} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form>
                 </div>
               ) : (
-                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
-                  <p className="text-muted-foreground mb-4">Adapt your main script into a high-retention vertical video.</p>
-                  <Button onClick={handleShortsGeneration} disabled={isGeneratingShorts} className="cta-button">
-                    {isGeneratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    <Film className="mr-2 h-4 w-4" />
-                    Generate Shorts/Reels Script
-                  </Button>
-                </div>
+                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Adapt your main script into a high-retention vertical video.</p><Button onClick={handleShortsGeneration} disabled={isGeneratingShorts} className="cta-button">{isGeneratingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Film className="mr-2 h-4 w-4" />Generate Shorts/Reels Script</Button></div>
               )}
             </CardContent>
-            {shortsScript && (
-              <CardFooter className="justify-between items-center">
-                {shortsSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Shorts script saved!</p>}
-                <Button onClick={handleSaveShorts} disabled={isSavingShorts} className="cta-button ml-auto">
-                  {isSavingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save Shorts Script
-                </Button>
-              </CardFooter>
-            )}
+            {shortsScript && (<CardFooter className="justify-between items-center">{shortsSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Shorts script saved!</p>}<Button onClick={handleSaveShorts} disabled={isSavingShorts} className="cta-button ml-auto">{isSavingShorts && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Shorts Script</Button></CardFooter>)}
           </Card>
         </TabsContent>
 
-        {/* --- THUMBNAILS TAB --- */}
         <TabsContent value="thumbnails" className="mt-4">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>AI Thumbnail Strategist</CardTitle>
-            </CardHeader>
+          <Card className="bg-card border-border"><CardHeader><CardTitle>AI Thumbnail Strategist</CardTitle></CardHeader>
             <CardContent className="min-h-[60vh] flex flex-col justify-center">
-              {isGeneratingThumbs ? (
-                <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
-              ) : thumbnailIdeas.length === 0 ? (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground mb-4">Generate high-CTR thumbnail concepts for your video.</p>
-                  <Button onClick={handleThumbnailGeneration} disabled={isGeneratingThumbs} className="cta-button">
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Generate Thumbnail Ideas
-                  </Button>
-                </div>
+              {isGeneratingThumbs ? (<div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
+              : thumbnailIdeas.length === 0 ? (
+                <div className="text-center py-12"><p className="text-muted-foreground mb-4">Generate high-CTR thumbnail concepts for your video.</p><Button onClick={handleThumbnailGeneration} disabled={isGeneratingThumbs} className="cta-button"><Sparkles className="mr-2 h-4 w-4" />Generate Thumbnail Ideas</Button></div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {thumbnailIdeas.map((thumb, index) => (
-                    <Card key={index} className="bg-background">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-lg"><ImageIcon className="w-5 h-5 text-accent"/> Concept {index + 1}</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="font-semibold">{thumb.concept}</p>
-                        <p className="text-sm text-muted-foreground mt-2"><strong>Elements:</strong> {thumb.elements.join(', ')}</p>
-                        <p className="text-sm text-muted-foreground mt-1"><strong>Emotion:</strong> {thumb.emotion}</p>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{thumbnailIdeas.map((thumb, index) => (<Card key={index} className="bg-background"><CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ImageIcon className="w-5 h-5 text-accent"/> Concept {index + 1}</CardTitle></CardHeader><CardContent><p className="font-semibold">{thumb.concept}</p><p className="text-sm text-muted-foreground mt-2"><strong>Elements:</strong> {thumb.elements.join(', ')}</p><p className="text-sm text-muted-foreground mt-1"><strong>Emotion:</strong> {thumb.emotion}</p></CardContent></Card>))}</div>
               )}
             </CardContent>
           </Card>
         </TabsContent>
         
-        {/* --- AUDIENCE TAB --- */}
         <TabsContent value="audience" className="mt-4">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>AI Audience Persona Generator</CardTitle>
-              <CardContent className="pt-4 text-sm text-muted-foreground">
-                Define and refine a hyper-specific persona for this video to guide your editing, packaging, and promotion.
-              </CardContent>
-            </CardHeader>
+           <Card className="bg-card border-border"><CardHeader><CardTitle>AI Audience Persona Generator</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Define and refine a hyper-specific persona for this video to guide your editing, packaging, and promotion.</CardContent></CardHeader>
             <CardContent>
-              {isDefiningAudience ? (
-                  <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
-              ) : audiencePersona ? (
+              {isDefiningAudience ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>) 
+              : audiencePersona ? (
                 <div className="h-[50vh] flex flex-col gap-4">
-                  <Textarea
-                    value={audiencePersona}
-                    onChange={(e) => setAudiencePersona(e.target.value)}
-                    className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"
-                  />
-                  <form onSubmit={handleAudienceReiteration} className="flex-shrink-0 flex gap-2">
-                    <Input value={audienceIterationPrompt} onChange={(e) => setAudienceIterationPrompt(e.target.value)} placeholder="e.g., 'Make this persona more focused on startups...'" required />
-                    <Button type="submit" disabled={isReiteratingAudience} variant="secondary" className="bg-green-600 hover:bg-green-500">
-                      {isReiteratingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Refine
-                    </Button>
-                  </form>
+                  <Textarea value={audiencePersona} onChange={(e) => setAudiencePersona(e.target.value)} className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"/>
+                  <form onSubmit={handleAudienceReiteration} className="flex-shrink-0 flex gap-2"><Input value={audienceIterationPrompt} onChange={(e) => setAudienceIterationPrompt(e.target.value)} placeholder="e.g., 'Make this persona more focused on startups...'" required /><Button type="submit" disabled={isReiteratingAudience} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></form>
+                </div>
+              ) : (
+                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center"><p className="text-muted-foreground mb-4">Get a detailed breakdown of the ideal viewer for this specific video.</p><Button onClick={handleAudienceDefinition} disabled={isDefiningAudience} className="cta-button">{isDefiningAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Users className="mr-2 h-4 w-4" />Define Target Audience</Button></div>
+              )}
+            </CardContent>
+            {audiencePersona && (<CardFooter className="justify-between items-center">{audienceSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Audience persona saved!</p>}<Button onClick={handleSaveAudience} disabled={isSavingAudience} className="cta-button ml-auto">{isSavingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Audience Persona</Button></CardFooter>)}
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="seo" className="mt-4">
+          <Card className="bg-card border-border">
+            <CardHeader><CardTitle>AI SEO Optimizer</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Generate a complete SEO package for your video, including titles, a description, keywords, and hashtags to maximize discovery.</CardContent></CardHeader>
+            <CardContent>
+              {isGeneratingSEO ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>)
+              : seoPack ? (
+                <div className="space-y-6">
+                  <div><Label className="text-base font-semibold">Suggested Titles</Label><div className="mt-2 space-y-2">{seoPack.suggested_titles.map((title, i) => <p key={i} className="text-sm p-3 bg-background rounded-md border">{title}</p>)}</div></div>
+                  <div><Label className="text-base font-semibold">SEO Description</Label><Textarea value={seoPack.seo_description} readOnly className="text-sm mt-2 p-3 bg-background rounded-md border whitespace-pre-wrap h-40 resize-none" /></div>
+                  <div><Label className="text-base font-semibold">Keywords</Label><div className="mt-2 flex flex-wrap gap-2">{seoPack.keywords.map((kw, i) => <span key={i} className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full">{kw}</span>)}</div></div>
+                  <div><Label className="text-base font-semibold">Hashtags</Label><div className="mt-2 flex flex-wrap gap-2">{seoPack.hashtags.map((tag, i) => <span key={i} className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full">{tag}</span>)}</div></div>
+                  <form onSubmit={handleSEOReiteration} className="pt-6 border-t"><Label className="text-base font-semibold">Refine SEO Pack</Label><div className="flex gap-2 mt-2"><Input value={seoIterationPrompt} onChange={(e) => setSeoIterationPrompt(e.target.value)} placeholder="e.g., 'Make the titles more intriguing...'" required /><Button type="submit" disabled={isReiteratingSEO} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiteratingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button></div></form>
                 </div>
               ) : (
                 <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
-                  <p className="text-muted-foreground mb-4">Get a detailed breakdown of the ideal viewer for this specific video.</p>
-                  <Button onClick={handleAudienceDefinition} disabled={isDefiningAudience} className="cta-button">
-                    {isDefiningAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    <Users className="mr-2 h-4 w-4" />
-                    Define Target Audience
-                  </Button>
+                  <p className="text-muted-foreground mb-4">Get a complete SEO package to help your video get discovered.</p>
+                  <Button onClick={handleSEOGeneration} disabled={isGeneratingSEO} className="cta-button">{isGeneratingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}<Search className="mr-2 h-4 w-4" />Generate SEO Pack</Button>
                 </div>
               )}
             </CardContent>
-            {audiencePersona && (
-              <CardFooter className="justify-between items-center">
-                {audienceSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Audience persona saved!</p>}
-                <Button onClick={handleSaveAudience} disabled={isSavingAudience} className="cta-button ml-auto">
-                  {isSavingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save Audience Persona
-                </Button>
-              </CardFooter>
-            )}
+            {seoPack && (<CardFooter className="justify-between items-center">{seoSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">SEO Pack saved!</p>}<Button onClick={handleSaveSEO} disabled={isSavingSEO} className="cta-button ml-auto">{isSavingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save SEO Pack</Button></CardFooter>)}
           </Card>
         </TabsContent>
       </Tabs>
