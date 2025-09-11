@@ -756,3 +756,118 @@ export async function reiterateSocialPosts(
     return { error: "Failed to reiterate the social posts." };
   }
 }
+
+
+/**
+ * Drafts a sponsorship pitch email for a video idea, now with script context.
+ */
+export async function draftPitchEmail(
+  ideaTitle: string,
+  scriptContent: string // Now accepts the script content for deeper context
+): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    
+    // The prompt is now much more powerful with the added script context.
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a professional business development manager for a YouTube creator. Your task is to draft a concise, professional, and compelling sponsorship pitch email.
+      The creator's channel profile is:
+      - Username: @${profile.username}
+      - Niche: ${profile.inferred_niche}
+      - Target Audience: ${profile.inferred_audience}
+
+      **VIDEO DETAILS:**
+      ---
+      - Planned Video Title: "${ideaTitle}"
+      - Script Synopsis: "${scriptContent.substring(0, 500)}..." 
+      ---
+      
+      **TASK:**
+      Based on the video title and script synopsis, implicitly identify the target brand. Draft a sponsorship pitch email addressed to a "Marketing Manager" at that brand. The email MUST:
+      1.  Introduce the creator (@${profile.username}) and their channel's focus.
+      2.  Briefly and excitingly mention the upcoming video about their company ("${ideaTitle}").
+      3.  **Use specific details from the script synopsis** to make the pitch highly relevant and demonstrate the value and angle of the content.
+      4.  State a clear value proposition (e.g., reaching an engaged audience of [${profile.inferred_audience}]).
+      5.  Propose a simple collaboration, like a 30-second mid-roll integration.
+      6.  Include a call to action to discuss a potential partnership.
+      7.  Keep the tone confident, collaborative, and professional.
+      
+      The output should be the complete email text, including a subject line, formatted with Markdown.
+    `;
+    const result = await model.generateContent(prompt);
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error drafting pitch email:", error);
+    return { error: "Failed to draft pitch email." };
+  }
+}
+
+/**
+ * Saves or updates a pitch email for a project.
+ */
+export async function savePitchEmail(contentId: string, email: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { error } = await supabase
+    .from('generated_content')
+    .update({ pitch_email: email, updated_at: new Date().toISOString() })
+    .eq('id', contentId)
+    .eq('user_id', user.id);
+
+  if (error) {
+    console.error("Error saving pitch email:", error);
+    return { error: "Could not save your pitch email." };
+  }
+  
+  revalidatePath(`/my-content/${contentId}`);
+  return { success: true };
+}
+
+/**
+ * Refines an existing pitch email based on user feedback.
+ */
+export async function reiteratePitchEmail(
+  currentEmail: string,
+  advisePrompt: string
+): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are an expert business communication coach. A creator needs you to refine an existing sponsorship pitch email.
+      Their channel profile is:
+      - Niche: ${profile.inferred_niche}
+
+      **EXISTING PITCH EMAIL:**
+      ---
+      ${currentEmail}
+      ---
+
+      **TASK:**
+      Refine the email above based on the creator's following instruction: "${advisePrompt}".
+      Rewrite the entire email, incorporating the feedback to make it more professional and persuasive. The output must be the complete, improved email text.
+    `;
+    const result = await model.generateContent(prompt);
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error reiterating pitch email:", error);
+    return { error: "Failed to reiterate the pitch email." };
+  }
+}
