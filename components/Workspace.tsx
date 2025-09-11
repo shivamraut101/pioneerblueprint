@@ -14,7 +14,10 @@ import {
   reiterateAudiencePersona,
   optimizeSEO,
   saveSEOPack,
-  reiterateSEOPack
+  reiterateSEOPack,
+  repurposeForText,
+  saveRepurposedContent,
+  reiterateRepurposedContent
 } from "@/app/(app)/dashboard/actions";
 
 import { Button } from "@/components/ui/button";
@@ -22,10 +25,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
-import { Loader2, Sparkles, Image as ImageIcon, Film, Users, Search } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Loader2, Sparkles, Image as ImageIcon, Film, Users, Search, Newspaper } from "lucide-react";
 
-// Type definitions for our data structures
+// --- TYPE DEFINITIONS ---
+type RepurposedContent = {
+  linkedin_article: string;
+  twitter_thread: string;
+};
 type SEOPack = {
   suggested_titles: string[];
   seo_description: string;
@@ -39,6 +46,7 @@ type SavedContent = {
   shorts_script_content?: string | null;
   audience_persona?: string | null;
   seo_pack?: SEOPack | null;
+  repurposed_content?: RepurposedContent | null;
 };
 type ThumbnailIdea = {
   concept: string;
@@ -76,6 +84,13 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
   const [isReiteratingSEO, setIsReiteratingSEO] = useState(false);
   const [isSavingSEO, setIsSavingSEO] = useState(false);
   const [seoSaveSuccess, setSeoSaveSuccess] = useState(false);
+
+  const [repurposedContent, setRepurposedContent] = useState<RepurposedContent | null>(initialContent.repurposed_content || null);
+  const [isGeneratingRepurposed, setIsGeneratingRepurposed] = useState(false);
+  const [repurposeIterationPrompt, setRepurposeIterationPrompt] = useState('');
+  const [isReiteratingRepurposed, setIsReiteratingRepurposed] = useState(false);
+  const [isSavingRepurposed, setIsSavingRepurposed] = useState(false);
+  const [repurposeSaveSuccess, setRepurposeSaveSuccess] = useState(false);
 
   // --- HANDLER FUNCTIONS ---
   const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -188,6 +203,39 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsSavingSEO(false);
   };
 
+  const handleRepurposeGeneration = async () => {
+    setIsGeneratingRepurposed(true);
+    const result = await repurposeForText(initialContent.source_idea_title, editableContent);
+    if (result.data) setRepurposedContent(result.data);
+    else if (result.error) alert(result.error);
+    setIsGeneratingRepurposed(false);
+  };
+
+  const handleRepurposeReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!repurposedContent || !repurposeIterationPrompt) return;
+    setIsReiteratingRepurposed(true);
+    const result = await reiterateRepurposedContent(repurposedContent, repurposeIterationPrompt, initialContent.source_idea_title);
+    if (result.data) setRepurposedContent(result.data);
+    else if (result.error) alert(result.error);
+    setRepurposeIterationPrompt('');
+    setIsReiteratingRepurposed(false);
+  };
+
+  const handleSaveRepurposed = async () => {
+    if (!repurposedContent) return;
+    setIsSavingRepurposed(true);
+    setRepurposeSaveSuccess(false);
+    const result = await saveRepurposedContent(initialContent.id, repurposedContent);
+    if (result.error) {
+      alert(result.error);
+    } else {
+      setRepurposeSaveSuccess(true);
+      setTimeout(() => setRepurposeSaveSuccess(false), 2000);
+    }
+    setIsSavingRepurposed(false);
+  };
+
   return (
     <div className="animate-fade-in">
       <header className="mb-8">
@@ -202,7 +250,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
           <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>
           <TabsTrigger value="audience">Audience</TabsTrigger>
           <TabsTrigger value="seo">SEO</TabsTrigger>
-          <TabsTrigger value="promotion" disabled>Promotion</TabsTrigger>
+          <TabsTrigger value="repurpose">Repurpose</TabsTrigger>
         </TabsList>
 
         <TabsContent value="script" className="mt-4">
@@ -264,8 +312,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
         </TabsContent>
         
         <TabsContent value="seo" className="mt-4">
-          <Card className="bg-card border-border">
-            <CardHeader><CardTitle>AI SEO Optimizer</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Generate a complete SEO package for your video, including titles, a description, keywords, and hashtags to maximize discovery.</CardContent></CardHeader>
+          <Card className="bg-card border-border"><CardHeader><CardTitle>AI SEO Optimizer</CardTitle><CardContent className="pt-4 text-sm text-muted-foreground">Generate a complete SEO package for your video, including titles, a description, keywords, and hashtags to maximize discovery.</CardContent></CardHeader>
             <CardContent>
               {isGeneratingSEO ? (<div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>)
               : seoPack ? (
@@ -284,6 +331,73 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
               )}
             </CardContent>
             {seoPack && (<CardFooter className="justify-between items-center">{seoSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">SEO Pack saved!</p>}<Button onClick={handleSaveSEO} disabled={isSavingSEO} className="cta-button ml-auto">{isSavingSEO && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save SEO Pack</Button></CardFooter>)}
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="repurpose" className="mt-4">
+          <Card className="bg-card border-border">
+            <CardHeader>
+              <CardTitle>AI Content Repurposer</CardTitle>
+              <CardDescription>
+                Turn your video script into engaging text-based content to maximize its reach across platforms.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isGeneratingRepurposed ? (
+                <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
+              ) : repurposedContent ? (
+                <div className="space-y-4">
+                  <Tabs defaultValue="linkedin" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="linkedin">LinkedIn Article</TabsTrigger>
+                      <TabsTrigger value="twitter">Twitter/X Thread</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="linkedin" className="mt-2">
+                      <Textarea 
+                        value={repurposedContent.linkedin_article}
+                        onChange={(e) => setRepurposedContent({...repurposedContent, linkedin_article: e.target.value})}
+                        className="h-64 resize-none bg-background text-base prose prose-invert max-w-none"
+                      />
+                    </TabsContent>
+                    <TabsContent value="twitter" className="mt-2">
+                      <Textarea 
+                        value={repurposedContent.twitter_thread}
+                        onChange={(e) => setRepurposedContent({...repurposedContent, twitter_thread: e.target.value})}
+                        className="h-64 resize-none bg-background text-base prose prose-invert max-w-none"
+                      />
+                    </TabsContent>
+                  </Tabs>
+                  <form onSubmit={handleRepurposeReiteration} className="pt-6 border-t">
+                    <Label className="text-base font-semibold">Refine Repurposed Content</Label>
+                    <div className="flex gap-2 mt-2">
+                      <Input value={repurposeIterationPrompt} onChange={(e) => setRepurposeIterationPrompt(e.target.value)} placeholder="e.g., 'Make the Twitter thread more provocative...'" required />
+                      <Button type="submit" disabled={isReiteratingRepurposed} variant="secondary" className="bg-green-600 hover:bg-green-500">
+                        {isReiteratingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Refine
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              ) : (
+                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
+                  <p className="text-muted-foreground mb-4">Extend your video's reach by turning it into a LinkedIn article and a Twitter thread.</p>
+                  <Button onClick={handleRepurposeGeneration} disabled={isGeneratingRepurposed} className="cta-button">
+                    {isGeneratingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    <Newspaper className="mr-2 h-4 w-4" />
+                    Repurpose for Text
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+            {repurposedContent && (
+              <CardFooter className="justify-between items-center">
+                {repurposeSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Content saved!</p>}
+                <Button onClick={handleSaveRepurposed} disabled={isSavingRepurposed} className="cta-button ml-auto">
+                  {isSavingRepurposed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Repurposed Content
+                </Button>
+              </CardFooter>
+            )}
           </Card>
         </TabsContent>
       </Tabs>

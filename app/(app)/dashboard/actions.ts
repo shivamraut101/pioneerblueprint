@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 // --- TYPE DEFINITIONS ---
 type Idea = {
@@ -21,6 +21,11 @@ type SEOPack = {
   seo_description: string;
   keywords: string[];
   hashtags: string[];
+};
+
+type RepurposedContent = {
+  linkedin_article: string;
+  twitter_thread: string;
 };
 
 // --- CORE CONTENT LAB ACTIONS ---
@@ -520,5 +525,117 @@ export async function reiterateSEOPack(
   } catch (error) {
     console.error("Error reiterating SEO pack:", error);
     return { error: "Failed to reiterate the SEO pack." };
+  }
+}
+
+
+/**
+ * Repurposes a video script into a LinkedIn article and a Twitter thread.
+ */
+export async function repurposeForText(
+  ideaTitle: string,
+  scriptContent: string
+): Promise<{ data?: RepurposedContent; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a world-class content repurposing expert who specializes in turning video scripts into engaging text-based content for a professional, tech-savvy audience.
+      The creator's channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Tone of Voice: ${profile.tone_of_voice}
+
+      **VIDEO SCRIPT TO REPURPOSE:**
+      ---
+      - Title: "${ideaTitle}"
+      - Script Outline: "${scriptContent}"
+      ---
+      
+      **TASK:**
+      Adapt the video script into two distinct pieces of text content, maintaining the core insights but adapting the tone and format for each platform.
+      Your response MUST be a valid JSON object with ONLY the following keys:
+      1.  "linkedin_article": A concise, professional LinkedIn article draft (3-4 paragraphs) with a strong headline, clear takeaways, and a question to drive engagement. Use professional language and formatting.
+      2.  "twitter_thread": A 5-tweet Twitter/X thread that breaks down the key points into bite-sized, engaging nuggets. The thread should start with a strong hook. Use a thread format (1/5, 2/5, etc.) and include 3-4 relevant hashtags at the end of the last tweet.
+    `;
+    const result = await model.generateContent(prompt);
+    const repurposed: RepurposedContent = JSON.parse(result.response.text());
+    return { data: repurposed };
+  } catch (error) {
+    console.error("Error repurposing content:", error);
+    return { error: "Failed to repurpose the content." };
+  }
+}
+
+/**
+ * Saves or updates repurposed content for a project.
+ */
+export async function saveRepurposedContent(contentId: string, repurposedContent: RepurposedContent) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { error } = await supabase
+    .from('generated_content')
+    .update({ repurposed_content: repurposedContent, updated_at: new Date().toISOString() })
+    .eq('id', contentId)
+    .eq('user_id', user.id);
+
+  if (error) {
+    console.error("Error saving repurposed content:", error);
+    return { error: "Could not save your repurposed content." };
+  }
+  
+  revalidatePath(`/my-content/${contentId}`);
+  return { success: true };
+}
+
+/**
+ * Refines existing repurposed content based on user feedback.
+ */
+export async function reiterateRepurposedContent(
+  currentContent: RepurposedContent,
+  advisePrompt: string,
+  ideaTitle: string
+): Promise<{ data?: RepurposedContent; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are an expert social media copywriter. A creator needs you to refine existing text content based on their feedback.
+      Their channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Tone of Voice: ${profile.tone_of_voice}
+
+      **VIDEO TITLE:** "${ideaTitle}"
+
+      **EXISTING REPURPOSED CONTENT:**
+      ---
+      ${JSON.stringify(currentContent, null, 2)}
+      ---
+
+      **TASK:**
+      Refine the text content above based on the creator's following instruction: "${advisePrompt}".
+      Rewrite the entire content package, incorporating the feedback. The output must be a new, complete JSON object with the exact same structure ("linkedin_article", "twitter_thread").
+    `;
+    const result = await model.generateContent(prompt);
+    const newContent: RepurposedContent = JSON.parse(result.response.text());
+    return { data: newContent };
+  } catch (error) {
+    console.error("Error reiterating repurposed content:", error);
+    return { error: "Failed to reiterate the content." };
   }
 }
