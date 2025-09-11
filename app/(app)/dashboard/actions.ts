@@ -150,14 +150,29 @@ export async function generateThumbnailIdeas(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    
+    // --- NEW, MORE ROBUST PROMPT ---
     const prompt = `
       **SYSTEM INSTRUCTION:**
-      You are a world-class YouTube visual strategist...
+      You are a world-class YouTube visual strategist, expert in creating high-CTR thumbnails for a Gen Z audience. You think like creators such as Paddy Galloway.
+      Your creator's channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Tone of Voice: ${profile.tone_of_voice}
+
       **TASK:**
       The creator is making a video titled: "${ideaTitle}".
-      Generate an array of 3 distinct, high-impact thumbnail concepts...
-      Your response MUST be a valid JSON array of objects...
-    `; // Abridged
+      Generate an array of 3 distinct, high-impact thumbnail concepts. The concepts should be bright, simple, and emotionally resonant.
+      Your response MUST be a valid JSON array of objects. Each object must have ONLY the keys "concept" (string), "elements" (array of strings), and "emotion" (string).
+
+      **EXAMPLE RESPONSE FORMAT:**
+      [
+        {
+          "concept": "Creator looking shocked at a tiny phone",
+          "elements": ["Shocked face", "Tiny smartphone", "Explosion graphic"],
+          "emotion": "Surprise"
+        }
+      ]
+    `;
     const result = await model.generateContent(prompt);
     const thumbnails: ThumbnailIdea[] = JSON.parse(result.response.text());
     return { data: thumbnails };
@@ -869,5 +884,72 @@ export async function reiteratePitchEmail(
   } catch (error) {
     console.error("Error reiterating pitch email:", error);
     return { error: "Failed to reiterate the pitch email." };
+  }
+}
+
+
+/**
+ * Saves or updates thumbnail ideas for a project.
+ */
+export async function saveThumbnailIdeas(contentId: string, ideas: ThumbnailIdea[]) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { error } = await supabase
+    .from('generated_content')
+    .update({ thumbnail_ideas: ideas, updated_at: new Date().toISOString() })
+    .eq('id', contentId)
+    .eq('user_id', user.id);
+
+  if (error) {
+    console.error("Error saving thumbnail ideas:", error);
+    return { error: "Could not save your thumbnail ideas." };
+  }
+  
+  revalidatePath(`/my-content/${contentId}`);
+  return { success: true };
+}
+
+/**
+ * Refines existing thumbnail ideas based on user feedback.
+ */
+export async function reiterateThumbnailIdeas(
+  currentIdeas: ThumbnailIdea[],
+  advisePrompt: string,
+  ideaTitle: string
+): Promise<{ data?: ThumbnailIdea[]; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a world-class YouTube visual strategist. A creator needs you to refine a set of thumbnail concepts based on their feedback.
+      Their channel profile is:
+      - Niche: ${profile.inferred_niche}
+
+      **VIDEO TITLE:** "${ideaTitle}"
+
+      **EXISTING THUMBNAIL IDEAS:**
+      ---
+      ${JSON.stringify(currentIdeas, null, 2)}
+      ---
+
+      **TASK:**
+      Refine the thumbnail ideas above based on the creator's following instruction: "${advisePrompt}".
+      Rewrite the entire set of 3 concepts, incorporating the feedback to make them even more high-CTR. The output must be a new, complete JSON array of objects with the exact same structure ("concept", "elements", "emotion").
+    `;
+    const result = await model.generateContent(prompt);
+    const newIdeas: ThumbnailIdea[] = JSON.parse(result.response.text());
+    return { data: newIdeas };
+  } catch (error) {
+    console.error("Error reiterating thumbnail ideas:", error);
+    return { error: "Failed to reiterate the thumbnail ideas." };
   }
 }

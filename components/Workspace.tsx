@@ -6,6 +6,8 @@ import {
   reiterateContent,
   updateSavedContent,
   generateThumbnailIdeas,
+  reiterateThumbnailIdeas,
+  saveThumbnailIdeas,
   generateShortsScript,
   reiterateShortsScript,
   saveShortsScript,
@@ -60,6 +62,11 @@ type SEOPack = {
   keywords: string[];
   hashtags: string[];
 };
+type ThumbnailIdea = {
+  concept: string;
+  elements: string[];
+  emotion: string;
+};
 type SavedContent = {
   id: string;
   source_idea_title: string;
@@ -70,11 +77,7 @@ type SavedContent = {
   repurposed_content?: RepurposedContent | null;
   social_posts?: SocialPosts | null;
   pitch_email?: string | null;
-};
-type ThumbnailIdea = {
-  concept: string;
-  elements: string[];
-  emotion: string;
+  thumbnail_ideas?: ThumbnailIdea[] | null;
 };
 
 export function Workspace({
@@ -90,8 +93,14 @@ export function Workspace({
   const [isReiterating, setIsReiterating] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
-  const [thumbnailIdeas, setThumbnailIdeas] = useState<ThumbnailIdea[]>([]);
+  const [thumbnailIdeas, setThumbnailIdeas] = useState<ThumbnailIdea[]>(
+    initialContent.thumbnail_ideas || []
+  );
   const [isGeneratingThumbs, setIsGeneratingThumbs] = useState(false);
+  const [thumbIterationPrompt, setThumbIterationPrompt] = useState("");
+  const [isReiteratingThumbs, setIsReiteratingThumbs] = useState(false);
+  const [isSavingThumbs, setIsSavingThumbs] = useState(false);
+  const [thumbsSaveSuccess, setThumbsSaveSuccess] = useState(false);
 
   const [shortsScript, setShortsScript] = useState<string | null>(
     initialContent.shorts_script_content || null
@@ -172,6 +181,36 @@ export function Workspace({
     if (result.data) setThumbnailIdeas(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingThumbs(false);
+  };
+  const handleThumbnailReiteration = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!thumbnailIdeas || thumbnailIdeas.length === 0 || !thumbIterationPrompt)
+      return;
+    setIsReiteratingThumbs(true);
+    const result = await reiterateThumbnailIdeas(
+      thumbnailIdeas,
+      thumbIterationPrompt,
+      initialContent.source_idea_title
+    );
+    if (result.data) setThumbnailIdeas(result.data);
+    else if (result.error) alert(result.error);
+    setThumbIterationPrompt("");
+    setIsReiteratingThumbs(false);
+  };
+  const handleSaveThumbnails = async () => {
+    if (!thumbnailIdeas || thumbnailIdeas.length === 0) return;
+    setIsSavingThumbs(true);
+    setThumbsSaveSuccess(false);
+    const result = await saveThumbnailIdeas(initialContent.id, thumbnailIdeas);
+    if (result.error) {
+      alert(result.error);
+    } else {
+      setThumbsSaveSuccess(true);
+      setTimeout(() => setThumbsSaveSuccess(false), 2000);
+    }
+    setIsSavingThumbs(false);
   };
   const handleShortsGeneration = async () => {
     setIsGeneratingShorts(true);
@@ -564,50 +603,64 @@ export function Workspace({
           <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle>AI Thumbnail Strategist</CardTitle>
+              <CardDescription>
+                Generate and refine high-CTR thumbnail concepts for your video.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="min-h-[60vh] flex flex-col justify-center">
+            <CardContent>
               {isGeneratingThumbs ? (
-                <div className="flex justify-center items-center h-full">
-                  <Loader2 className="h-8 w-8 animate-spin text-accent" />
+                <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
+              ) : thumbnailIdeas.length > 0 ? (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {thumbnailIdeas.map((thumb, index) => (
+                      <Card key={index} className="bg-background">
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <ImageIcon className="w-5 h-5 text-accent"/> Concept {index + 1}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="font-semibold">{thumb.concept || 'Concept details missing.'}</p>
+                          {/* --- THIS IS THE FIX --- */}
+                          {/* We use optional chaining (?.) and a fallback to prevent crashes and show a useful message. */}
+                          <p className="text-sm text-muted-foreground mt-2"><strong>Elements:</strong> {thumb.elements?.join(', ') || 'Not specified'}</p>
+                          <p className="text-sm text-muted-foreground mt-1"><strong>Emotion:</strong> {thumb.emotion || 'Not specified'}</p>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                  <form onSubmit={handleThumbnailReiteration} className="pt-6 border-t">
+                    <Label className="text-base font-semibold">Refine Thumbnail Concepts</Label>
+                    <div className="flex gap-2 mt-2">
+                      <Input value={thumbIterationPrompt} onChange={(e) => setThumbIterationPrompt(e.target.value)} placeholder="e.g., 'Make them brighter and use a surprised face...'" required />
+                      <Button type="submit" disabled={isReiteratingThumbs} variant="secondary" className="bg-green-600 hover:bg-green-500">
+                        {isReiteratingThumbs && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Refine
+                      </Button>
+                    </div>
+                  </form>
                 </div>
-              ) : thumbnailIdeas.length === 0 ? (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground mb-4">
-                    Generate high-CTR thumbnail concepts for your video.
-                  </p>
-                  <Button
-                    onClick={handleThumbnailGeneration}
-                    disabled={isGeneratingThumbs}
-                    className="cta-button"
-                  >
+              ) : (
+                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
+                  <p className="text-muted-foreground mb-4">Get high-CTR thumbnail concepts to make your video stand out.</p>
+                  <Button onClick={handleThumbnailGeneration} disabled={isGeneratingThumbs} className="cta-button">
+                    {isGeneratingThumbs && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     <Sparkles className="mr-2 h-4 w-4" />
                     Generate Thumbnail Ideas
                   </Button>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {thumbnailIdeas.map((thumb, index) => (
-                    <Card key={index} className="bg-background">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-lg">
-                          <ImageIcon className="w-5 h-5 text-accent" /> Concept{" "}
-                          {index + 1}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="font-semibold">{thumb.concept}</p>
-                        <p className="text-sm text-muted-foreground mt-2">
-                          <strong>Elements:</strong> {thumb.elements.join(", ")}
-                        </p>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          <strong>Emotion:</strong> {thumb.emotion}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
               )}
             </CardContent>
+            {thumbnailIdeas.length > 0 && (
+              <CardFooter className="justify-between items-center">
+                {thumbsSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Thumbnail ideas saved!</p>}
+                <Button onClick={handleSaveThumbnails} disabled={isSavingThumbs} className="cta-button ml-auto">
+                  {isSavingThumbs && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Thumbnail Ideas
+                </Button>
+              </CardFooter>
+            )}
           </Card>
         </TabsContent>
         <TabsContent value="audience" className="mt-4">
@@ -702,8 +755,7 @@ export function Workspace({
             <CardHeader>
               <CardTitle>AI SEO Optimizer</CardTitle>
               <CardContent className="pt-4 text-sm text-muted-foreground">
-                Generate a complete SEO package for your video, including
-                titles, a description, keywords, and hashtags to maximize
+                Generate a complete SEO package for your video to maximize
                 discovery.
               </CardContent>
             </CardHeader>
@@ -719,7 +771,7 @@ export function Workspace({
                       Suggested Titles
                     </Label>
                     <div className="mt-2 space-y-2">
-                      {seoPack.suggested_titles.map((title, i) => (
+                      {seoPack.suggested_titles?.map((title, i) => (
                         <p
                           key={i}
                           className="text-sm p-3 bg-background rounded-md border"
@@ -742,7 +794,7 @@ export function Workspace({
                   <div>
                     <Label className="text-base font-semibold">Keywords</Label>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {seoPack.keywords.map((kw, i) => (
+                      {seoPack.keywords?.map((kw, i) => (
                         <span
                           key={i}
                           className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full"
@@ -755,7 +807,7 @@ export function Workspace({
                   <div>
                     <Label className="text-base font-semibold">Hashtags</Label>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {seoPack.hashtags.map((tag, i) => (
+                      {seoPack.hashtags?.map((tag, i) => (
                         <span
                           key={i}
                           className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-full"
@@ -840,7 +892,7 @@ export function Workspace({
               <CardTitle>AI Content Repurposer</CardTitle>
               <CardDescription>
                 Turn your video script into engaging text-based content to
-                maximize its reach across platforms.
+                maximize its reach.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1072,7 +1124,6 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
-
         <TabsContent value="pitch" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
