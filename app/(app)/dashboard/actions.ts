@@ -285,3 +285,114 @@ export async function saveShortsScript(contentId: string, shortsScript: string) 
 
   return { success: true };
 }
+
+/**
+ * Generates a detailed target audience persona for a specific video idea.
+ */
+export async function defineTargetAudience(
+  ideaTitle: string,
+  scriptContent: string
+): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    // This prompt is a direct, dynamic translation of the one from your base code.
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a world-class marketing strategist.
+      A creator needs you to define the ideal viewer for a specific video they are making.
+      The creator's overall channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Target Audience: ${profile.inferred_audience}
+
+      **VIDEO DETAILS:**
+      ---
+      - Title: "${ideaTitle}"
+      - Script Outline/Description: "${scriptContent}"
+      ---
+      
+      **TASK:**
+      Based on the specific video details provided, create a detailed persona of the ideal viewer.
+      The persona MUST include:
+      1.  **Likely Job Title or Role:** (e.g., 'D2C Marketing Manager', 'Early-Stage Startup Founder', 'Computer Science Student').
+      2.  **Key Professional Challenges:** What problems are they facing that this video helps solve?
+      3.  **Learning Goals:** What specific knowledge are they hoping to gain from this video?
+      4.  **Primary Social Platforms:** Where do they consume professional content (e.g., LinkedIn, Twitter, specific subreddits)?
+
+      Format the output as a structured persona profile using Markdown.
+    `;
+    const result = await model.generateContent(prompt);
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error defining target audience:", error);
+    return { error: "Failed to define the target audience." };
+  }
+}
+
+/**
+ * Saves or updates an Audience Persona for a piece of content.
+ */
+export async function saveAudiencePersona(contentId: string, persona: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { error } = await supabase
+    .from('generated_content')
+    .update({ audience_persona: persona, updated_at: new Date().toISOString() })
+    .eq('id', contentId)
+    .eq('user_id', user.id); // Security check
+
+  if (error) {
+    console.error("Error saving audience persona:", error);
+    return { error: "Could not save your audience persona." };
+  }
+
+  return { success: true };
+}
+
+/**
+ * Refines an existing Audience Persona based on user feedback.
+ */
+export async function reiterateAudiencePersona(
+  currentPersona: string,
+  advisePrompt: string
+): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are an expert marketing strategist. A creator needs you to refine an existing audience persona based on their feedback.
+      Their channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Tone of Voice: ${profile.tone_of_voice}
+
+      **EXISTING AUDIENCE PERSONA:**
+      ---
+      ${currentPersona}
+      ---
+
+      **TASK:**
+      Refine the persona above based on the creator's following instruction: "${advisePrompt}".
+      Rewrite the entire persona, incorporating the feedback. The output should be the complete, improved persona, formatted in Markdown.
+    `;
+    const result = await model.generateContent(prompt);
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error reiterating audience persona:", error);
+    return { error: "Failed to reiterate the audience persona." };
+  }
+}

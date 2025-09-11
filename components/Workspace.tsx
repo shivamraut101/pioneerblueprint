@@ -8,7 +8,10 @@ import {
   generateThumbnailIdeas, 
   generateShortsScript,
   reiterateShortsScript,
-  saveShortsScript
+  saveShortsScript,
+  defineTargetAudience,
+  saveAudiencePersona,
+  reiterateAudiencePersona
 } from "@/app/(app)/dashboard/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,14 +19,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
-import { Loader2, Sparkles, Image as ImageIcon, Film } from "lucide-react";
+import { Loader2, Sparkles, Image as ImageIcon, Film, Users } from "lucide-react";
 
 // Type definitions for our data structures
 type SavedContent = {
   id: string;
   source_idea_title: string;
   content: string;
-  shorts_script_content?: string | null; // The shorts script might be null initially
+  shorts_script_content?: string | null;
+  audience_persona?: string | null;
 };
 type ThumbnailIdea = {
   concept: string;
@@ -31,7 +35,6 @@ type ThumbnailIdea = {
   emotion: string;
 };
 
-// This component receives the initial content from the server-rendered page
 export function Workspace({ initialContent }: { initialContent: SavedContent }) {
   // State for the main script editor
   const [editableContent, setEditableContent] = useState(initialContent.content);
@@ -43,15 +46,23 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
   const [thumbnailIdeas, setThumbnailIdeas] = useState<ThumbnailIdea[]>([]);
   const [isGeneratingThumbs, setIsGeneratingThumbs] = useState(false);
 
-  // State for the COMPLETE Shorts/Reels Workspace
+  // State for the Shorts/Reels Workspace
   const [shortsScript, setShortsScript] = useState<string | null>(initialContent.shorts_script_content || null);
   const [isGeneratingShorts, setIsGeneratingShorts] = useState(false);
   const [shortsIterationPrompt, setShortsIterationPrompt] = useState('');
   const [isReiteratingShorts, setIsReiteratingShorts] = useState(false);
   const [isSavingShorts, setIsSavingShorts] = useState(false);
   const [shortsSaveSuccess, setShortsSaveSuccess] = useState(false);
+  
+  // State for the Audience Persona Workspace
+  const [audiencePersona, setAudiencePersona] = useState<string | null>(initialContent.audience_persona || null);
+  const [isDefiningAudience, setIsDefiningAudience] = useState(false);
+  const [audienceIterationPrompt, setAudienceIterationPrompt] = useState('');
+  const [isReiteratingAudience, setIsReiteratingAudience] = useState(false);
+  const [isSavingAudience, setIsSavingAudience] = useState(false);
+  const [audienceSaveSuccess, setAudienceSaveSuccess] = useState(false);
 
-  // Handler to refine the main script
+  // Handler functions
   const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editableContent || !iterationPrompt) return;
@@ -63,15 +74,12 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsReiterating(false);
   };
 
-  // Handler to save changes to the main script
   const handleUpdate = async () => {
     setIsUpdating(true);
     await updateSavedContent(initialContent.id, editableContent);
     setIsUpdating(false);
-    // You can add a success toast notification here in the future
   };
 
-  // Handler to generate thumbnail ideas
   const handleThumbnailGeneration = async () => {
     setIsGeneratingThumbs(true);
     const result = await generateThumbnailIdeas(initialContent.source_idea_title);
@@ -80,7 +88,6 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsGeneratingThumbs(false);
   };
 
-  // Handler for the INTELLIGENT Shorts/Reels script generator
   const handleShortsGeneration = async () => {
     setIsGeneratingShorts(true);
     const result = await generateShortsScript(initialContent.source_idea_title, editableContent);
@@ -89,7 +96,6 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsGeneratingShorts(false);
   };
 
-  // Handler for refining the Shorts script
   const handleShortsReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!shortsScript || !shortsIterationPrompt) return;
@@ -101,7 +107,6 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
     setIsReiteratingShorts(false);
   };
 
-  // Handler for saving the Shorts script
   const handleSaveShorts = async () => {
     if (!shortsScript) return;
     setIsSavingShorts(true);
@@ -111,9 +116,42 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
       alert(result.error);
     } else {
       setShortsSaveSuccess(true);
-      setTimeout(() => setShortsSaveSuccess(false), 2000); // Show success message for 2s
+      setTimeout(() => setShortsSaveSuccess(false), 2000);
     }
     setIsSavingShorts(false);
+  };
+
+  const handleAudienceDefinition = async () => {
+    setIsDefiningAudience(true);
+    const result = await defineTargetAudience(initialContent.source_idea_title, editableContent);
+    if (result.data) setAudiencePersona(result.data);
+    else if (result.error) alert(result.error);
+    setIsDefiningAudience(false);
+  };
+
+  const handleAudienceReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!audiencePersona || !audienceIterationPrompt) return;
+    setIsReiteratingAudience(true);
+    const result = await reiterateAudiencePersona(audiencePersona, audienceIterationPrompt);
+    if (result.data) setAudiencePersona(result.data);
+    else if (result.error) alert(result.error);
+    setAudienceIterationPrompt('');
+    setIsReiteratingAudience(false);
+  };
+
+  const handleSaveAudience = async () => {
+    if (!audiencePersona) return;
+    setIsSavingAudience(true);
+    setAudienceSaveSuccess(false);
+    const result = await saveAudiencePersona(initialContent.id, audiencePersona);
+    if (result.error) {
+      alert(result.error);
+    } else {
+      setAudienceSaveSuccess(true);
+      setTimeout(() => setAudienceSaveSuccess(false), 2000);
+    }
+    setIsSavingAudience(false);
   };
 
   return (
@@ -128,7 +166,7 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
           <TabsTrigger value="script">Script</TabsTrigger>
           <TabsTrigger value="shorts">Shorts/Reels</TabsTrigger>
           <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>
-          <TabsTrigger value="seo" disabled>SEO</TabsTrigger>
+          <TabsTrigger value="audience">Audience</TabsTrigger>
           <TabsTrigger value="promotion" disabled>Promotion</TabsTrigger>
         </TabsList>
 
@@ -246,6 +284,56 @@ export function Workspace({ initialContent }: { initialContent: SavedContent }) 
                 </div>
               )}
             </CardContent>
+          </Card>
+        </TabsContent>
+        
+        {/* --- AUDIENCE TAB --- */}
+        <TabsContent value="audience" className="mt-4">
+          <Card className="bg-card border-border">
+            <CardHeader>
+              <CardTitle>AI Audience Persona Generator</CardTitle>
+              <CardContent className="pt-4 text-sm text-muted-foreground">
+                Define and refine a hyper-specific persona for this video to guide your editing, packaging, and promotion.
+              </CardContent>
+            </CardHeader>
+            <CardContent>
+              {isDefiningAudience ? (
+                  <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
+              ) : audiencePersona ? (
+                <div className="h-[50vh] flex flex-col gap-4">
+                  <Textarea
+                    value={audiencePersona}
+                    onChange={(e) => setAudiencePersona(e.target.value)}
+                    className="flex-grow resize-none bg-background text-base h-full prose prose-invert max-w-none"
+                  />
+                  <form onSubmit={handleAudienceReiteration} className="flex-shrink-0 flex gap-2">
+                    <Input value={audienceIterationPrompt} onChange={(e) => setAudienceIterationPrompt(e.target.value)} placeholder="e.g., 'Make this persona more focused on startups...'" required />
+                    <Button type="submit" disabled={isReiteratingAudience} variant="secondary" className="bg-green-600 hover:bg-green-500">
+                      {isReiteratingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Refine
+                    </Button>
+                  </form>
+                </div>
+              ) : (
+                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
+                  <p className="text-muted-foreground mb-4">Get a detailed breakdown of the ideal viewer for this specific video.</p>
+                  <Button onClick={handleAudienceDefinition} disabled={isDefiningAudience} className="cta-button">
+                    {isDefiningAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    <Users className="mr-2 h-4 w-4" />
+                    Define Target Audience
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+            {audiencePersona && (
+              <CardFooter className="justify-between items-center">
+                {audienceSaveSuccess && <p className="text-sm text-green-400 animate-fade-in">Audience persona saved!</p>}
+                <Button onClick={handleSaveAudience} disabled={isSavingAudience} className="cta-button ml-auto">
+                  {isSavingAudience && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Audience Persona
+                </Button>
+              </CardFooter>
+            )}
           </Card>
         </TabsContent>
       </Tabs>
