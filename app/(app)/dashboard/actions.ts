@@ -39,22 +39,39 @@ export async function generateContentIdeas(
   topic: string
 ): Promise<{ data?: Idea[]; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in to generate ideas." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in to generate ideas." };
+  }
 
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found. Please try re-onboarding." }; }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return {
+      error: "Your profile could not be found. Please try re-onboarding.",
+    };
+  }
 
-  console.log(`[Server Action] Generating ideas for user ${user.id} on topic: "${topic}"`);
+  console.log(
+    `[Server Action] Generating ideas for user ${user.id} on topic: "${topic}"`
+  );
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert YouTube strategist. A creator needs your help. Here is their detailed channel profile:
       - Niche: ${profile.inferred_niche}
-      - Core Content Pillars: ${profile.content_pillars.join(', ')}
+      - Core Content Pillars: ${profile.content_pillars.join(", ")}
       - Tone of Voice: ${profile.tone_of_voice}
       - Target Audience: ${profile.inferred_audience}
       **TASK:**
@@ -66,8 +83,13 @@ export async function generateContentIdeas(
     const ideas: Idea[] = JSON.parse(result.response.text());
     return { data: ideas };
   } catch (error) {
-    console.error("[Server Action] An error occurred during idea generation:", error);
-    return { error: "Failed to generate ideas. The AI may be busy. Please try again." };
+    console.error(
+      "[Server Action] An error occurred during idea generation:",
+      error
+    );
+    return {
+      error: "Failed to generate ideas. The AI may be busy. Please try again.",
+    };
   }
 }
 
@@ -75,11 +97,21 @@ export async function generateScriptOutline(
   idea: Idea
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in to generate outlines." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in to generate outlines." };
+  }
 
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   console.log(`[Server Action] Generating script outline for: "${idea.title}"`);
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
@@ -98,7 +130,10 @@ export async function generateScriptOutline(
     const result = await model.generateContent(prompt);
     return { data: result.response.text() };
   } catch (error) {
-    console.error("[Server Action] An error occurred during outline generation:", error);
+    console.error(
+      "[Server Action] An error occurred during outline generation:",
+      error
+    );
     return { error: "Failed to generate the script outline." };
   }
 }
@@ -108,10 +143,20 @@ export async function reiterateContent(
   advisePrompt: string
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
@@ -142,15 +187,28 @@ export async function generateThumbnailIdeas(
   ideaTitle: string
 ): Promise<{ data?: ThumbnailIdea[]; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
-    
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
+
     // --- NEW, MORE ROBUST PROMPT ---
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -187,10 +245,20 @@ export async function generateShortsScript(
   mainScript: string
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
@@ -228,10 +296,20 @@ export async function reiterateShortsScript(
   advisePrompt: string
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
@@ -262,10 +340,22 @@ export async function saveContent(
   content: string
 ): Promise<{ data?: { id: string }; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in to save content." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in to save content." };
+  }
 
-  const { data, error } = await supabase.from('generated_content').insert({ user_id: user.id, source_idea_title: idea.title, content: content }).select('id').single();
+  const { data, error } = await supabase
+    .from("generated_content")
+    .insert({
+      user_id: user.id,
+      source_idea_title: idea.title,
+      content: content,
+    })
+    .select("id")
+    .single();
   if (error) {
     console.error("Error saving content:", error);
     return { error: "Could not save your content." };
@@ -275,10 +365,18 @@ export async function saveContent(
 
 export async function getSavedContent() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
-  const { data, error } = await supabase.from('generated_content').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+  const { data, error } = await supabase
+    .from("generated_content")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
   if (error) {
     console.error("Error fetching saved content:", error);
     return { error: "Could not fetch your saved content." };
@@ -286,12 +384,23 @@ export async function getSavedContent() {
   return { data };
 }
 
-export async function updateSavedContent(contentId: string, newContent: string) {
+export async function updateSavedContent(
+  contentId: string,
+  newContent: string
+) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
-  const { error } = await supabase.from('generated_content').update({ content: newContent, updated_at: new Date().toISOString() }).eq('id', contentId).eq('user_id', user.id);
+  const { error } = await supabase
+    .from("generated_content")
+    .update({ content: newContent, updated_at: new Date().toISOString() })
+    .eq("id", contentId)
+    .eq("user_id", user.id);
   if (error) {
     console.error("Error updating content:", error);
     return { error: "Could not update your saved content." };
@@ -299,16 +408,26 @@ export async function updateSavedContent(contentId: string, newContent: string) 
   return { success: true };
 }
 
-export async function saveShortsScript(contentId: string, shortsScript: string) {
+export async function saveShortsScript(
+  contentId: string,
+  shortsScript: string
+) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
-    .update({ shorts_script_content: shortsScript, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id); // Security check
+    .from("generated_content")
+    .update({
+      shorts_script_content: shortsScript,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", contentId)
+    .eq("user_id", user.id); // Security check
 
   if (error) {
     console.error("Error saving Shorts script:", error);
@@ -326,10 +445,20 @@ export async function defineTargetAudience(
   scriptContent: string
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
@@ -372,14 +501,18 @@ export async function defineTargetAudience(
  */
 export async function saveAudiencePersona(contentId: string, persona: string) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
+    .from("generated_content")
     .update({ audience_persona: persona, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id); // Security check
+    .eq("id", contentId)
+    .eq("user_id", user.id); // Security check
 
   if (error) {
     console.error("Error saving audience persona:", error);
@@ -397,10 +530,20 @@ export async function reiterateAudiencePersona(
   advisePrompt: string
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
@@ -437,15 +580,28 @@ export async function optimizeSEO(
   scriptContent: string
 ): Promise<{ data?: SEOPack; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
-    
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
+
     // This prompt is a direct, dynamic translation of the one from your base code.
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -482,14 +638,18 @@ export async function optimizeSEO(
  */
 export async function saveSEOPack(contentId: string, seoPack: SEOPack) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
+    .from("generated_content")
     .update({ seo_pack: seoPack, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id);
+    .eq("id", contentId)
+    .eq("user_id", user.id);
 
   if (error) {
     console.error("Error saving SEO pack:", error);
@@ -509,14 +669,27 @@ export async function reiterateSEOPack(
   scriptContent: string
 ): Promise<{ data?: SEOPack; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert YouTube SEO strategist. A creator needs you to refine an existing SEO package based on their feedback.
@@ -548,7 +721,6 @@ export async function reiterateSEOPack(
   }
 }
 
-
 /**
  * Repurposes a video script into a LinkedIn article and a Twitter thread.
  */
@@ -557,14 +729,27 @@ export async function repurposeForText(
   scriptContent: string
 ): Promise<{ data?: RepurposedContent; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are a world-class content repurposing expert who specializes in turning video scripts into engaging text-based content for a professional, tech-savvy audience.
@@ -596,22 +781,32 @@ export async function repurposeForText(
 /**
  * Saves or updates repurposed content for a project.
  */
-export async function saveRepurposedContent(contentId: string, repurposedContent: RepurposedContent) {
+export async function saveRepurposedContent(
+  contentId: string,
+  repurposedContent: RepurposedContent
+) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
-    .update({ repurposed_content: repurposedContent, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id);
+    .from("generated_content")
+    .update({
+      repurposed_content: repurposedContent,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", contentId)
+    .eq("user_id", user.id);
 
   if (error) {
     console.error("Error saving repurposed content:", error);
     return { error: "Could not save your repurposed content." };
   }
-  
+
   revalidatePath(`/my-content/${contentId}`);
   return { success: true };
 }
@@ -625,14 +820,27 @@ export async function reiterateRepurposedContent(
   ideaTitle: string
 ): Promise<{ data?: RepurposedContent; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert social media copywriter. A creator needs you to refine existing text content based on their feedback.
@@ -668,15 +876,28 @@ export async function draftSocialPosts(
   scriptContent: string
 ): Promise<{ data?: SocialPosts; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
-    
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
+
     // This prompt is a direct, dynamic translation of the one from your base code.
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -711,14 +932,18 @@ export async function draftSocialPosts(
  */
 export async function saveSocialPosts(contentId: string, posts: SocialPosts) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
+    .from("generated_content")
     .update({ social_posts: posts, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id);
+    .eq("id", contentId)
+    .eq("user_id", user.id);
 
   if (error) {
     console.error("Error saving social posts:", error);
@@ -737,14 +962,27 @@ export async function reiterateSocialPosts(
   ideaTitle: string
 ): Promise<{ data?: SocialPosts; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert social media copy editor. A creator needs you to refine existing promotional posts.
@@ -772,7 +1010,6 @@ export async function reiterateSocialPosts(
   }
 }
 
-
 /**
  * Drafts a sponsorship pitch email for a video idea, now with script context.
  */
@@ -781,15 +1018,25 @@ export async function draftPitchEmail(
   scriptContent: string // Now accepts the script content for deeper context
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    
+
     // The prompt is now much more powerful with the added script context.
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -807,10 +1054,14 @@ export async function draftPitchEmail(
       
       **TASK:**
       Based on the video title and script synopsis, implicitly identify the target brand. Draft a sponsorship pitch email addressed to a "Marketing Manager" at that brand. The email MUST:
-      1.  Introduce the creator (@${profile.username}) and their channel's focus.
+      1.  Introduce the creator (@${
+        profile.username
+      }) and their channel's focus.
       2.  Briefly and excitingly mention the upcoming video about their company ("${ideaTitle}").
       3.  **Use specific details from the script synopsis** to make the pitch highly relevant and demonstrate the value and angle of the content.
-      4.  State a clear value proposition (e.g., reaching an engaged audience of [${profile.inferred_audience}]).
+      4.  State a clear value proposition (e.g., reaching an engaged audience of [${
+        profile.inferred_audience
+      }]).
       5.  Propose a simple collaboration, like a 30-second mid-roll integration.
       6.  Include a call to action to discuss a potential partnership.
       7.  Keep the tone confident, collaborative, and professional.
@@ -830,20 +1081,24 @@ export async function draftPitchEmail(
  */
 export async function savePitchEmail(contentId: string, email: string) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
+    .from("generated_content")
     .update({ pitch_email: email, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id);
+    .eq("id", contentId)
+    .eq("user_id", user.id);
 
   if (error) {
     console.error("Error saving pitch email:", error);
     return { error: "Could not save your pitch email." };
   }
-  
+
   revalidatePath(`/my-content/${contentId}`);
   return { success: true };
 }
@@ -856,10 +1111,20 @@ export async function reiteratePitchEmail(
   advisePrompt: string
 ): Promise<{ data?: string; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
@@ -887,26 +1152,32 @@ export async function reiteratePitchEmail(
   }
 }
 
-
 /**
  * Saves or updates thumbnail ideas for a project.
  */
-export async function saveThumbnailIdeas(contentId: string, ideas: ThumbnailIdea[]) {
+export async function saveThumbnailIdeas(
+  contentId: string,
+  ideas: ThumbnailIdea[]
+) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   const { error } = await supabase
-    .from('generated_content')
+    .from("generated_content")
     .update({ thumbnail_ideas: ideas, updated_at: new Date().toISOString() })
-    .eq('id', contentId)
-    .eq('user_id', user.id);
+    .eq("id", contentId)
+    .eq("user_id", user.id);
 
   if (error) {
     console.error("Error saving thumbnail ideas:", error);
     return { error: "Could not save your thumbnail ideas." };
   }
-  
+
   revalidatePath(`/my-content/${contentId}`);
   return { success: true };
 }
@@ -920,14 +1191,27 @@ export async function reiterateThumbnailIdeas(
   ideaTitle: string
 ): Promise<{ data?: ThumbnailIdea[]; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "You must be logged in." };
+  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
+    return { error: "Your profile could not be found." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are a world-class YouTube visual strategist. A creator needs you to refine a set of thumbnail concepts based on their feedback.
@@ -956,22 +1240,27 @@ export async function reiterateThumbnailIdeas(
 /**
  * Creates a new project in the generated_content table from an idea.
  */
-export async function createContentFromIdea(
-  idea: { title: string; description: string; }
-): Promise<{ data?: { newContentId: string }; error?: string }> {
+export async function createContentFromIdea(idea: {
+  title: string;
+  description: string;
+}): Promise<{ data?: { newContentId: string }; error?: string }> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "User not authenticated." };
+  }
 
   // The initial script content will be the description of the idea.
   const { data, error } = await supabase
-    .from('generated_content')
+    .from("generated_content")
     .insert({
       user_id: user.id,
       source_idea_title: idea.title,
-      content: idea.description, // Use the idea's description as the starting script
+      // content: idea.description, // Use the idea's description as the starting script
     })
-    .select('id')
+    .select("id")
     .single();
 
   if (error) {
@@ -980,8 +1269,50 @@ export async function createContentFromIdea(
   }
 
   // Revalidate the 'My Content' page so the new project appears in the list.
-  revalidatePath('/my-content');
-  
+  revalidatePath("/my-content");
+
   return { data: { newContentId: data.id } };
 }
 
+
+/**
+ * Identifies an emerging trend in the creator economy.
+ */
+export async function spotTrend(
+  topic?: string
+): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    
+    // This prompt is a direct translation of your original base code prompt.
+    const topicClause = topic ? `related to the topic of "${topic}"` : '';
+    const prompt = `
+      You are an expert Indian creator economy trend analyst. Your task is to identify one emerging, actionable trend in brand sponsorships, digital marketing, or the creator economy in India right now ${topicClause}.
+      Your response MUST be structured exactly like this example, with the same headings and formatting using Markdown:
+
+      ### Trend: [Name of the Trend]
+      [Detailed paragraph explaining what the trend is, why it's happening now, and providing specific, real-world Indian examples if possible. Make it insightful and actionable.]
+
+      ### Why It Matters
+      - **For Creators:**
+          - [Bullet point 1 explaining a specific opportunity or threat for creators]
+          - [Bullet point 2 explaining a specific opportunity or threat for creators]
+      - **For Marketers & Brands:**
+          - [Bullet point 1 explaining a specific opportunity or threat for brands]
+          - [Bullet point 2 explaining a specific opportunity or threat for brands]
+
+      ### Suggested Video Title
+      [A compelling, high-CTR YouTube title for a video about this trend.]
+    `;
+    const result = await model.generateContent(prompt);
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error spotting trend:", error);
+    return { error: "Failed to spot a new trend." };
+  }
+}
