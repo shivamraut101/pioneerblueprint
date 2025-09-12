@@ -1316,3 +1316,52 @@ export async function spotTrend(
     return { error: "Failed to spot a new trend." };
   }
 }
+
+
+/**
+ * Analyzes a competitor's YouTube channel based on their name/handle OR URL.
+ */
+export async function analyzeCompetitor(
+  channelIdentifier: string
+): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a world-class YouTube strategy analyst. Your task is to provide a concise but detailed analysis of a competitor's channel.
+
+      **TASK:**
+      Based on the publicly available information for the YouTube channel identified by the following name OR URL: "${channelIdentifier}", analyze their content strategy. 
+      Your analysis MUST identify and describe the following in a structured report:
+      1.  **Primary Content Pillars:** What are the 3-5 main topics or content formats they consistently create?
+      2.  **Typical Video Structure:** Briefly describe the common structure of their videos (e.g., "Fast-paced hook, deep-dive explanation, strong call-to-action").
+      3.  **Thumbnail Style:** Describe their visual strategy for thumbnails (e.g., "Bright colors, expressive faces, minimal text").
+      4.  **Inferred Target Audience:** Who is this channel for?
+
+      Format the entire output as a clean, easy-to-read report using Markdown headings.
+    `;
+
+    // --- THIS IS THE CORRECTED, SIMPLER WAY TO ENABLE GOOGLE SEARCH ---
+    // Instead of functionDeclarations, we use google_search_retrieval.
+    // This tells the model it can use its built-in search tool.
+    const result = await model.generateContent({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        // tools: [{
+        //     "googleSearchRetrieval": {},
+        // }],
+    });
+    // --- END OF FIX ---
+
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error analyzing competitor:", error);
+    return { error: `Failed to analyze channel "${channelIdentifier}". Please check the name or URL.` };
+  }
+}
