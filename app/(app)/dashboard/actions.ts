@@ -953,3 +953,35 @@ export async function reiterateThumbnailIdeas(
     return { error: "Failed to reiterate the thumbnail ideas." };
   }
 }
+/**
+ * Creates a new project in the generated_content table from an idea.
+ */
+export async function createContentFromIdea(
+  idea: { title: string; description: string; }
+): Promise<{ data?: { newContentId: string }; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  // The initial script content will be the description of the idea.
+  const { data, error } = await supabase
+    .from('generated_content')
+    .insert({
+      user_id: user.id,
+      source_idea_title: idea.title,
+      content: idea.description, // Use the idea's description as the starting script
+    })
+    .select('id')
+    .single();
+
+  if (error) {
+    console.error("Error creating content from idea:", error);
+    return { error: "Could not create a new project from this idea." };
+  }
+
+  // Revalidate the 'My Content' page so the new project appears in the list.
+  revalidatePath('/my-content');
+  
+  return { data: { newContentId: data.id } };
+}
+

@@ -1,23 +1,21 @@
-import { IdeaGenerator } from "@/components/IdeaGenerator";
-// 1. Import our new component
-import { ScriptOutliner } from "@/components/ScriptOutliner";
+import { IdeaGeneratorLab } from "@/components/IdeaGeneratorLab";
 
 export default function ContentLabPage() {
   return (
-    <div>
+    <div className="animate-fade-in">
       <header className="mb-12">
         <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white">
-          AI Content Lab
+          AI-Powered Content Lab
         </h1>
         <p className="mt-4 text-lg text-gray-400">
-          Your creative engine for brainstorming, scripting, and planning.
+          Accelerate your workflow from ideation to promotion with these strategic tools.
         </p>
       </header>
       
-      <div className="p-8 rounded-2xl bg-white/5 border border-gray-700">
-        <IdeaGenerator />
-        {/* 2. Add the ScriptOutliner component here */}
-        <ScriptOutliner />
+      <div className="space-y-8">
+        <IdeaGeneratorLab />
+        
+        {/* We will add the other tools (Trend Spotter, etc.) here in the next steps */}
       </div>
     </div>
   );
