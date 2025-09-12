@@ -1,3 +1,4 @@
+import { CalendarScheduler } from "@/components/CalendarScheduler";
 import { CompetitorAnalyzer } from "@/components/CompetitorAnalyzer";
 import { IdeaGeneratorLab } from "@/components/IdeaGeneratorLab";
 import { TrendSpotter } from "@/components/TrendSpotter";
@@ -18,6 +19,7 @@ export default function ContentLabPage() {
         <IdeaGeneratorLab />
         <TrendSpotter /> 
         <CompetitorAnalyzer />
+        <CalendarScheduler />
         {/* We will add the other tools (Trend Spotter, etc.) here in the next steps */}
       </div>
     </div>

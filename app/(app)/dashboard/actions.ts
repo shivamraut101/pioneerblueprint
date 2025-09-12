@@ -1331,7 +1331,7 @@ export async function analyzeCompetitor(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
     
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -1363,5 +1363,59 @@ export async function analyzeCompetitor(
   } catch (error) {
     console.error("Error analyzing competitor:", error);
     return { error: `Failed to analyze channel "${channelIdentifier}". Please check the name or URL.` };
+  }
+}
+
+
+/**
+ * Generates a strategic 4-week content calendar based on the user's saved content ideas.
+ */
+export async function scheduleContentCalendar(): Promise<{ data?: string; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+
+  // 1. Fetch the titles of all content the user has saved.
+  const { data: savedContents, error: fetchError } = await supabase
+    .from('generated_content')
+    .select('source_idea_title')
+    .eq('user_id', user.id);
+
+  if (fetchError || !savedContents || savedContents.length === 0) {
+    console.error("Error fetching content for calendar or no content found:", fetchError);
+    return { error: "Could not find any saved content to build a calendar. Please generate and save some ideas first." };
+  }
+
+  // 2. Format the titles into a simple list for the AI.
+  const videoTitles = savedContents.map(item => item.source_idea_title).join(', ');
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    
+    // 3. This prompt is a direct translation of your original base code prompt.
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are an expert social media strategist for a YouTube creator. Your task is to create a strategic, multi-platform content calendar.
+
+      **USER'S SAVED VIDEO IDEAS:**
+      ---
+      [${videoTitles}]
+      ---
+      
+      **TASK:**
+      Based on the list of video ideas provided, create a strategic 4-week content calendar. 
+      For each week, you must:
+      1.  Select one video from the list to be the main "pillar" content for that week.
+      2.  Suggest a logical schedule for supporting content on other platforms (e.g., YouTube Shorts, Instagram Reels, LinkedIn, Twitter/X) that is designed to promote the pillar video.
+      3.  Do not use all ideas if there are more than 4. Select the 4 ideas that create the most cohesive month of content.
+
+      Format the entire output as a clean, easy-to-read calendar using Markdown headings for each week.
+    `;
+    const result = await model.generateContent(prompt);
+    return { data: result.response.text() };
+  } catch (error) {
+    console.error("Error generating content calendar:", error);
+    return { error: "Failed to generate the content calendar." };
   }
 }
