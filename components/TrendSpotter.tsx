@@ -28,7 +28,7 @@ export function TrendSpotter() {
   return (
     <Card className="bg-card border-border">
       <CardContent className="p-6">
-        <h3 className="text-xl font-bold text-white">Strategic Trend Spotter</h3>
+        <h3 className="text-xl font-bold text-black">Strategic Trend Spotter</h3>
         <p className="text-muted-foreground text-sm mb-4">
           Discover your next big video topic before it&apos;s saturated.
         </p>

@@ -42,7 +42,7 @@ export function IdeaGeneratorLab() {
   return (
     <Card className="bg-card border-border">
       <CardContent className="p-6">
-        <h3 className="text-xl font-bold text-white">Idea Generator</h3>
+        <h3 className="text-xl font-bold text-black">Idea Generator</h3>
         <p className="text-muted-foreground text-sm mb-4">
           Start your workflow by generating a batch of personalized ideas.
         </p>
@@ -59,7 +59,7 @@ export function IdeaGeneratorLab() {
           {ideas.map((idea, index) => (
             <div key={index} className="p-4 rounded-lg bg-background border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h4 className="font-semibold text-white">{idea.title}</h4>
+                <h4 className="font-semibold text-black">{idea.title}</h4>
                 <p className="text-sm text-muted-foreground mt-1">{idea.description}</p>
               </div>
               <Button onClick={() => handleAddToContent(idea)} variant="outline" size="sm" className="flex-shrink-0">

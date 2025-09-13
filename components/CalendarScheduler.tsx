@@ -25,7 +25,7 @@ export function CalendarScheduler() {
   return (
     <Card className="bg-card border-border">
       <CardContent className="p-6">
-        <h3 className="text-xl font-bold text-white">Content Calendar Scheduler</h3>
+        <h3 className="text-xl font-bold text-black">Content Calendar Scheduler</h3>
         <p className="text-muted-foreground text-sm mb-4">
           Turn your saved content ideas into an actionable, multi-platform schedule.
         </p>
@@ -42,7 +42,7 @@ export function CalendarScheduler() {
 
         {calendar && (
           <div className="p-4 rounded-lg bg-background border mt-6 animate-fade-in">
-             <div className="prose prose-invert max-w-none prose-p:text-gray-300 prose-headings:text-white">
+             <div className="prose prose-invert max-w-none prose-p:text-black prose-headings:text-white">
                 <pre className="bg-transparent p-0 whitespace-pre-wrap font-sans text-black">{calendar}</pre>
               </div>
           </div>
