@@ -9,6 +9,7 @@ import Link from 'next/link'; // Import the Link component
 type SavedContent = {
   id: string;
   source_idea_title: string;
+  source_idea_description?: string | null;
   content: string;
   created_at: string;
 };
@@ -48,12 +49,12 @@ export default function MyContentPage() {
                 <Card className="bg-card border-border hover:border-accent transition-colors h-full flex flex-col">
                   <CardHeader>
                     <CardTitle className="flex items-start gap-3">
-                      <BookMarked className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
+                      <BookMarked className="w-6 h-6 text-black flex-shrink-0 mt-1" />
                       <span>{item.source_idea_title}</span>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="flex-grow">
-                    <p className="text-sm text-muted-foreground line-clamp-4">{item.content}</p>
+                    <p className="text-sm text-muted-foreground line-clamp-4">{item.source_idea_description ?? item.content}</p>
                   </CardContent>
                 </Card>
               </Link>

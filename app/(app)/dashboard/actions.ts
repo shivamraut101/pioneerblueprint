@@ -1240,27 +1240,24 @@ export async function reiterateThumbnailIdeas(
 /**
  * Creates a new project in the generated_content table from an idea.
  */
-export async function createContentFromIdea(idea: {
-  title: string;
-  description: string;
-}): Promise<{ data?: { newContentId: string }; error?: string }> {
+export async function createContentFromIdea(
+  idea: { title: string; description: string; }
+): Promise<{ data?: { newContentId: string }; error?: string }> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { error: "User not authenticated." };
-  }
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
 
-  // The initial script content will be the description of the idea.
+  // THE CHANGE: We now insert an empty string for the content.
+  // The description is still valuable context but shouldn't be the script itself.
   const { data, error } = await supabase
-    .from("generated_content")
+    .from('generated_content')
     .insert({
       user_id: user.id,
       source_idea_title: idea.title,
-      // content: idea.description, // Use the idea's description as the starting script
+      source_idea_description: idea.description,
+      content: '', // <-- Set initial content to empty
     })
-    .select("id")
+    .select('id')
     .single();
 
   if (error) {
@@ -1268,11 +1265,11 @@ export async function createContentFromIdea(idea: {
     return { error: "Could not create a new project from this idea." };
   }
 
-  // Revalidate the 'My Content' page so the new project appears in the list.
-  revalidatePath("/my-content");
-
+  revalidatePath('/my-content');
+  
   return { data: { newContentId: data.id } };
 }
+
 
 
 /**

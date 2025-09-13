@@ -26,6 +26,7 @@ import {
   draftPitchEmail,
   savePitchEmail,
   reiteratePitchEmail,
+  generateScriptOutline,
 } from "@/app/(app)/dashboard/actions";
 
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ import {
   Newspaper,
   Send,
   Mail,
+  FileText,
 } from "lucide-react";
 
 // --- TYPE DEFINITIONS ---
@@ -69,8 +71,12 @@ type ThumbnailIdea = {
 };
 type SavedContent = {
   id: string;
+  user_id: string;
   source_idea_title: string;
+  source_idea_description?: string | null;
   content: string;
+  created_at?: string | null;
+  updated_at?: string | null;
   shorts_script_content?: string | null;
   audience_persona?: string | null;
   seo_pack?: SEOPack | null;
@@ -156,8 +162,22 @@ export function Workspace({
   const [isReiteratingPitch, setIsReiteratingPitch] = useState(false);
   const [isSavingPitch, setIsSavingPitch] = useState(false);
   const [pitchSaveSuccess, setPitchSaveSuccess] = useState(false);
+  const [isGeneratingScript, setIsGeneratingScript] = useState(false);
 
   // --- HANDLER FUNCTIONS ---
+
+  // Add a new handler for the initial script generation
+  const handleScriptGeneration = async () => {
+  setIsGeneratingScript(true);
+  const result = await generateScriptOutline({
+    title: initialContent.source_idea_title,
+    description: initialContent.source_idea_description ?? "" 
+  });
+    if (result.data) setEditableContent(result.data);
+    else if (result.error) alert(result.error);
+    setIsGeneratingScript(false);
+  };
+
   const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editableContent || !iterationPrompt) return;
@@ -468,51 +488,36 @@ export function Workspace({
 
         <TabsContent value="script" className="mt-4">
           <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>Script Editor & Refiner</CardTitle>
-            </CardHeader>
-            <CardContent className="h-[50vh] flex flex-col gap-4">
-              <Textarea
-                value={editableContent}
-                onChange={(e) => setEditableContent(e.target.value)}
-                className="flex-grow resize-none bg-background text-base h-full"
-                placeholder="Your script outline..."
-              />
-              <form
-                onSubmit={handleReiteration}
-                className="flex-shrink-0 flex gap-2"
-              >
-                <Input
-                  value={iterationPrompt}
-                  onChange={(e) => setIterationPrompt(e.target.value)}
-                  placeholder="e.g., 'Make the conclusion stronger...'"
-                  required
-                />
-                <Button
-                  type="submit"
-                  disabled={isReiterating}
-                  variant="secondary"
-                  className="bg-green-600 hover:bg-green-500"
-                >
-                  {isReiterating && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  )}
-                  Refine
-                </Button>
-              </form>
+            <CardHeader><CardTitle>Script Editor & Refiner</CardTitle></CardHeader>
+            <CardContent>
+              {isGeneratingScript ? (
+                <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin text-accent"/></div>
+              ) : editableContent ? (
+                <div className="h-[50vh] flex flex-col gap-4">
+                  <Textarea value={editableContent} onChange={(e) => setEditableContent(e.target.value)} className="flex-grow resize-none bg-background text-base h-full" placeholder="Your script outline..."/>
+                  <form onSubmit={handleReiteration} className="flex-shrink-0 flex gap-2">
+                    <Input value={iterationPrompt} onChange={(e) => setIterationPrompt(e.target.value)} placeholder="e.g., 'Make the conclusion stronger...'" required />
+                    <Button type="submit" disabled={isReiterating} variant="secondary" className="bg-green-600 hover:bg-green-500">{isReiterating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refine</Button>
+                  </form>
+                </div>
+              ) : (
+                <div className="text-center py-12 min-h-[50vh] flex flex-col justify-center items-center">
+                  <p className="text-muted-foreground mb-4">Your script is empty. Let&apos;s create the first draft!</p>
+                  <Button onClick={handleScriptGeneration} className="cta-button">
+                    <FileText className="mr-2 h-4 w-4" />
+                    Generate Script Outline
+                  </Button>
+                </div>
+              )}
             </CardContent>
-            <CardFooter>
-              <Button
-                onClick={handleUpdate}
-                disabled={isUpdating}
-                className="cta-button"
-              >
-                {isUpdating && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Save Script Changes
-              </Button>
-            </CardFooter>
+            {editableContent && (
+              <CardFooter>
+                <Button onClick={handleUpdate} disabled={isUpdating} className="cta-button">
+                  {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Script Changes
+                </Button>
+              </CardFooter>
+            )}
           </Card>
         </TabsContent>
         <TabsContent value="shorts" className="mt-4">
