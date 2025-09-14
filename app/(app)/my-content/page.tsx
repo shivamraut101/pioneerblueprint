@@ -62,7 +62,7 @@ export default function MyContentPage() {
           </div>
         ) : (
           <div className="text-center py-16 px-8 rounded-2xl bg-card border-2 border-dashed border-border">
-            <h2 className="text-2xl font-bold text-white">Your Library is Empty</h2>
+            <h2 className="text-2xl font-bold text-black">Your Library is Empty</h2>
             <p className="text-muted-foreground mt-2">Head over to the AI Content Lab to generate and save your first script.</p>
           </div>
         )}

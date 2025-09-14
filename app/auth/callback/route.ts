@@ -1,24 +1,38 @@
-import { createClient } from '@/lib/supabase/server'
-import { NextResponse } from 'next/server'
+import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+import { NextResponse, type NextRequest } from 'next/server'
 
-// This route is responsible for exchanging a code for a user's session.
-// It is called after a user clicks the confirmation link in their email.
-export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url)
   const code = searchParams.get('code')
-  // if "next" is in param, use it as the redirect URL
-  const next = searchParams.get('next') ?? '/'
-
+  
   if (code) {
-    const supabase = createClient()
+    const cookieStore = cookies()
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          get(name: string) {
+            return cookieStore.get(name)?.value
+          },
+          set(name: string, value: string, options: CookieOptions) {
+            cookieStore.set({ name, value, ...options })
+          },
+          remove(name: string, options: CookieOptions) {
+            cookieStore.set({ name, value: '', ...options })
+          },
+        },
+      }
+    )
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
-      // On successful verification, redirect the user to the onboarding page or the specified next path.
-      return NextResponse.redirect(`${origin}${next}`)
+      // On successful verification, redirect the user to the onboarding page.
+      return NextResponse.redirect(new URL('/onboarding', request.url))
     }
   }
 
   // return the user to an error page with a generic error message
   console.error("Authentication Error: Invalid or expired confirmation link.")
-  return NextResponse.redirect(`${origin}/login?error=Could not verify email. Please try logging in.`)
+  return NextResponse.redirect(new URL('/login?error=Could not verify email. Please try again.', request.url))
 }

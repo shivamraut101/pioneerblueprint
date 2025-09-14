@@ -1,8 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { UserIcon, SparklesIcon, DocumentTextIcon, Cog6ToothIcon } from '@heroicons/react/24/solid';
+import { UserIcon, SparklesIcon, DocumentTextIcon, Cog6ToothIcon, BanknotesIcon } from '@heroicons/react/24/solid';
 import Link from "next/link";
 import { Inter } from "next/font/google";
+import { Button } from "@/components/ui/button"; // Import Button
+import { logout } from "@/app/auth/actions"; // Import our new logout action
+import { LogOut } from "lucide-react"; // Import a nice icon
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -27,26 +30,22 @@ export default async function AppLayout({
             </Link>
         </div>
         <nav className="flex flex-col gap-4">
-            <Link href="/dashboard" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors">
-                <UserIcon className="w-5 h-5" />
-                <span>Dashboard</span>
-            </Link>
-            <Link href="/content-lab" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors">
-                <SparklesIcon className="w-5 h-5" />
-                <span>AI Content Lab</span>
-            </Link>
-            <Link href="/my-content" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors">
-                <DocumentTextIcon className="w-5 h-5" />
-                <span>My Content</span>
-            </Link>
-            {/* --- ADD THIS NEW LINK --- */}
-            <Link href="/settings" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors">
-                <Cog6ToothIcon className="w-5 h-5" />
-                <span>Settings</span>
-            </Link>
+            <Link href="/dashboard" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"><UserIcon className="w-5 h-5" /><span>Dashboard</span></Link>
+            <Link href="/content-lab" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"><SparklesIcon className="w-5 h-5" /><span>AI Content Lab</span></Link>
+            <Link href="/my-content" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"><DocumentTextIcon className="w-5 h-5" /><span>My Content</span></Link>
+            <Link href="/sponsorship-hub" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"><BanknotesIcon className="w-5 h-5" /><span>Sponsorship Hub</span></Link>
+            <Link href="/settings" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"><Cog6ToothIcon className="w-5 h-5" /><span>Settings</span></Link>
         </nav>
+        
+        {/* --- UPDATED FOOTER SECTION WITH LOGOUT BUTTON --- */}
         <div className="mt-auto">
-            <div className="text-sm text-gray-400">{user.email}</div>
+            <div className="text-sm text-gray-400 mb-4 truncate">{user.email}</div>
+            <form action={logout}>
+              <Button variant="outline" className="w-full justify-start text-left text-black">
+                <LogOut className="mr-2 h-4 w-4" />
+                Log Out
+              </Button>
+            </form>
         </div>
       </aside>
       <main className="flex-1 p-6 md:p-12 overflow-y-auto">

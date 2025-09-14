@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import { revalidatePath } from 'next/cache'; // 1. Import revalidatePath
 
 export async function signup(formData: FormData) {
   const headersList = await headers();
@@ -17,8 +18,6 @@ export async function signup(formData: FormData) {
     email,
     password,
     options: {
-      // This option tells Supabase where to send the user after they click the confirmation link in their email.
-      // Our new callback route at 'app/auth/callback/route.ts' will handle it from there.
       emailRedirectTo: `${origin}/auth/callback`,
     },
   });
@@ -52,5 +51,18 @@ export async function login(formData: FormData) {
   }
 
   console.log('[Auth Action] Login successful for user:', email);
+
+  // 2. Add this line to clear the cache before redirecting
+  revalidatePath('/', 'layout');
+
   return redirect('/dashboard');
+}
+
+export async function logout() {
+  const supabase = await createClient();
+  // This securely signs out the user on the server
+  await supabase.auth.signOut();
+  
+  // Redirect the user to the login page
+  return redirect('/login');
 }
