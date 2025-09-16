@@ -1,79 +1,62 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  })
+  let response = NextResponse.next(); // Initialize response
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value
-        },
-        set(name: string, value: string, options: CookieOptions) {
-          // If the cookie is set, update the request's cookies.
-          request.cookies.set({
+        getAll(): { name: string; value: string }[] {
+          const cookies = request.cookies.getAll().map(({ name, value }) => ({
             name,
             value,
-            ...options,
-          })
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          })
-          // Also update the response's cookies.
-          response.cookies.set({
-            name,
-            value,
-            ...options,
-          })
+          }));
+          return cookies;
         },
-        remove(name: string, options: CookieOptions) {
-          // If the cookie is removed, update the request's cookies.
-          request.cookies.set({
-            name,
-            value: '',
-            ...options,
-          })
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          })
-          // Also update the response's cookies.
-          response.cookies.set({
-            name,
-            value: '',
-            ...options,
-          })
+        setAll(cookies: { name: string; value: string; options: CookieOptions }[]): void {
+          response = NextResponse.next();
+          cookies.forEach(({ name, value, options }) => {
+            response.cookies.set({ name, value, ...options });
+          });
         },
       },
     }
-  )
+  );
 
-  // This line is crucial. It refreshes the session cookie and makes it available
-  // to Server Components and Server Actions.
-  await supabase.auth.getSession()
+  // Check if the user is logged in
+  let user = null;
+  try {
+    const { data: { user: fetchedUser } } = await supabase.auth.getUser();
+    user = fetchedUser;
+  } catch (error) {
+    console.error("Error fetching user in middleware:", error);
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
 
-  return response
+  // Handle root route (/)
+  if (request.nextUrl.pathname === "/") {
+    if (user) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    } else {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+  }
+
+  // Refresh session for other routes
+  try {
+    await supabase.auth.getSession();
+  } catch (error) {
+    console.error("Error refreshing session in middleware:", error);
+  }
+
+  return response;
 }
 
-// Ensure the middleware is only called for relevant paths.
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    '/((?!_next/static|_next/image|favicon.ico).*)',
+    "/((?!_next/static|_next/image|favicon.ico|login|signup|auth/callback).*)",
   ],
-}
+};

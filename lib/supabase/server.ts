@@ -23,6 +23,7 @@ export async function createClient() {
         try {
           cookieStore.set({ name, value, ...options })
         } catch (error) {
+          console.error(error)
           // The `set` method was called from a Server Component.
         }
       },
@@ -30,6 +31,7 @@ export async function createClient() {
         try {
           cookieStore.set({ name, value: '', ...options })
         } catch (error) {
+          console.error(error)
           // The `delete` method was called from a Server Component.
         }
       },

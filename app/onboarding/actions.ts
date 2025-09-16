@@ -39,10 +39,31 @@ export async function analyzeChannel(
       YouTube Channel URL: ${channelUrl}
     `;
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
-    const analysisResult: AnalysisResult = JSON.parse(responseText);
-    return { data: analysisResult };
+    // Implement retry mechanism
+    const MAX_RETRIES = 3;
+    let lastError;
+    
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const result = await model.generateContent(prompt);
+        const responseText = result.response.text();
+        const analysisResult: AnalysisResult = JSON.parse(responseText);
+        return { data: analysisResult };
+      } catch (error) {
+        console.error(`[Server Action] Attempt ${attempt}/${MAX_RETRIES} failed:`, error);
+        lastError = error;
+        
+        // If this is not the last attempt, wait before retrying
+        if (attempt < MAX_RETRIES) {
+          // Exponential backoff: 1s, 2s, 4s, etc.
+          const delay = attempt * 1000;
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    
+    // All retries failed
+    return { error: `Failed to analyze the channel after ${MAX_RETRIES} attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}. The AI service may be temporarily unavailable.` };
   } catch (error) {
     console.error("[Server Action] An error occurred during AI analysis:", error);
     return { error: "Failed to analyze the channel. Please ensure the URL is correct." };

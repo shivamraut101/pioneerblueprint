@@ -30,7 +30,7 @@ export async function signup(formData: FormData) {
   console.log('[Auth Action] Signup successful. A confirmation email has been sent.');
   
   // On successful signup, we now redirect to the "check your email" page.
-  return redirect('/auth/confirm');
+  return redirect(`/auth/confirm?email=${encodeURIComponent(email)}`);
 }
 
 export async function login(formData: FormData) {
