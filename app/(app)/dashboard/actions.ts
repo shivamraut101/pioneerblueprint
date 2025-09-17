@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 type Idea = {
   title: string;
   description: string;
-  category: 'E' | 'C' | 'G';
+  category?: 'E' | 'C' | 'G';
 };
 
 type Slate = {
@@ -1457,12 +1457,34 @@ export async function generateECGContentSlate(
       Each key must contain an array of idea objects. Each idea object must have ONLY the keys: "title" (string), "description" (string), and "category" (a single letter: 'E', 'C', or 'G').
     `;
 
-    const result = await model.generateContent({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        // tools: [{
-        //     "googleSearchRetrieval": {},
-        // }],
-    });
+    let result;
+    let lastError: Error | unknown;
+    const MAX_RETRIES = 3;
+
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        result = await model.generateContent({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          // tools: [{
+          //     "googleSearchRetrieval": {},
+          // }],
+        });
+        break; // Success, exit the loop
+      } catch (error) {
+        lastError = error;
+        console.error(`Attempt ${attempt} failed:`, error);
+        
+        // If this was the last attempt, we don't need to wait
+        if (attempt < MAX_RETRIES) {
+          // Wait a moment before retrying (exponential backoff)
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        }
+      }
+    }
+
+    if (!result) {
+      throw new Error(`Failed to generate ECG slate after ${MAX_RETRIES} attempts: ${lastError instanceof Error ? lastError.message : "Unknown error"}`);
+    }
 
     const slate: Slate = JSON.parse(result.response.text());
     return { data: slate };

@@ -41,7 +41,22 @@ export function SlateGenerator({
     onSlateGenerated(null); // Clear previous slate
     const result = await generateECGContentSlate(activeTopic);
     if (result.data) {
-      onSlateGenerated(result.data); // Pass the new slate up to the parent page
+      // Validate and ensure each idea has the correct category type
+      const validatedSlate: Slate = {
+        evergreen: result.data.evergreen.map(idea => ({
+          ...idea,
+          category: idea.category as 'E' | 'C' | 'G' || 'E' // Default to 'E' if undefined
+        })),
+        growth: result.data.growth.map(idea => ({
+          ...idea,
+          category: idea.category as 'E' | 'C' | 'G' || 'G' // Default to 'G' if undefined
+        })),
+        controversial: result.data.controversial.map(idea => ({
+          ...idea,
+          category: idea.category as 'E' | 'C' | 'G' || 'C' // Default to 'C' if undefined
+        }))
+      };
+      onSlateGenerated(validatedSlate); // Pass the validated slate up to the parent page
     } else if (result.error) {
       alert(result.error);
     }
