@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Inter } from "next/font/google";
 import { Button } from "@/components/ui/button"; // Import Button
 import { logout } from "@/app/auth/actions"; // Import our new logout action
-import { LogOut } from "lucide-react"; // Import a nice icon
+import { LogOut, Zap } from "lucide-react"; // Import a nice icon
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -63,6 +63,13 @@ export default async function AppLayout({
             <span>My Content</span>
           </Link>
           {/* <Link href="/sponsorship-hub" className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"><BanknotesIcon className="w-5 h-5" /><span>Sponsorship Hub</span></Link> */}
+          <Link
+            href="/ecg-strategy"
+            className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"
+          >
+            <Zap className="w-5 h-5" />
+            <span>ECG Strategy</span>
+          </Link>
           <Link
             href="/settings"
             className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"

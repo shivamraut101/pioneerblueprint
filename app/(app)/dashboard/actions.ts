@@ -8,7 +8,14 @@ import { revalidatePath } from "next/cache";
 type Idea = {
   title: string;
   description: string;
+  category: 'E' | 'C' | 'G';
 };
+
+type Slate = {
+  evergreen: Idea[];
+  growth: Idea[];
+  controversial: Idea[];
+}
 
 type ThumbnailIdea = {
   concept: string;
@@ -1415,4 +1422,121 @@ export async function scheduleContentCalendar(): Promise<{ data?: string; error?
     console.error("Error generating content calendar:", error);
     return { error: "Failed to generate the content calendar." };
   }
+}
+
+export async function generateECGContentSlate(
+  topic: string
+): Promise<{ data?: Slate; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in." }; }
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  if (!profile) { return { error: "Your profile could not be found." }; }
+
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    
+    const prompt = `
+      **SYSTEM INSTRUCTION:**
+      You are a world-class content strategist and brand builder for YouTube creators, specializing in the ECG (Evergreen, Controversial, Growth) framework.
+      The creator's detailed channel profile is:
+      - Niche: ${profile.inferred_niche}
+      - Core Content Pillars: ${profile.content_pillars.join(', ')}
+      - Tone of Voice: ${profile.tone_of_voice}
+      - Target Audience: ${profile.inferred_audience}
+
+      **TASK:**
+      Based on the creator's profile and the core topic "${topic}", generate a diversified 10-idea content slate. You MUST use the ECG Framework. The mix should be approximately 5 Evergreen ideas, 2 Growth ideas, and 3 Controversial ideas.
+
+      - **For Evergreen ideas:** Focus on timeless questions, tutorials, guides, or foundational concepts in the creator's niche.
+      - **For Growth ideas:** Focus on hyper-specific, adjacent problems that the creator's core audience is facing.
+      - **For Controversial ideas:** You MUST use your search tool to find a RECENT and VIRAL news story, event, or public discussion relevant to the creator's niche (especially in India), and connect the topic to it. This is "Trend Latching."
+
+      Your response MUST be a valid JSON object with ONLY the following keys: "evergreen", "growth", and "controversial".
+      Each key must contain an array of idea objects. Each idea object must have ONLY the keys: "title" (string), "description" (string), and "category" (a single letter: 'E', 'C', or 'G').
+    `;
+
+    const result = await model.generateContent({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        // tools: [{
+        //     "googleSearchRetrieval": {},
+        // }],
+    });
+
+    const slate: Slate = JSON.parse(result.response.text());
+    return { data: slate };
+  } catch (error) {
+    console.error("Error generating ECG slate:", error);
+    return { error: "Failed to generate the strategic slate." };
+  }
+}
+
+export async function saveStrategicSlate(
+  topic: string,
+  slateData: Slate
+): Promise<{ data?: { id: string }; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { data, error } = await supabase
+    .from('strategic_slates')
+    .insert({
+      user_id: user.id,
+      topic: topic,
+      slate_data: slateData,
+    })
+    .select('id')
+    .single();
+
+  if (error) {
+    console.error("Error saving strategic slate:", error);
+    return { error: "Could not save your strategic slate." };
+  }
+  
+  // We can revalidate a future "My Slates" page here if needed
+  // revalidatePath('/my-slates');
+  
+  return { data: { id: data.id } };
+}
+
+export async function getSavedSlates() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  const { data, error } = await supabase
+    .from('strategic_slates')
+    .select('*')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error("Error fetching strategic slates:", error);
+    return { error: "Could not fetch your saved slates." };
+  }
+
+  return { data };
+}
+
+export async function deleteStrategicSlate(slateId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "User not authenticated." }; }
+
+  // This query will only succeed if the slateId matches AND it belongs to the logged-in user.
+  const { error } = await supabase
+    .from('strategic_slates')
+    .delete()
+    .eq('id', slateId)
+    .eq('user_id', user.id); // Security check
+
+  if (error) {
+    console.error("Error deleting strategic slate:", error);
+    return { error: "Could not delete your strategic slate." };
+  }
+
+  revalidatePath('/ecg-strategy'); // Tell Next.js to refresh the data on this page
+  return { success: true };
 }
