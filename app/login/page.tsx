@@ -132,7 +132,7 @@ export default function LoginPage() {
             Welcome Back
           </h1>
           <p className="text-gray-400 mt-3 text-base">
-            Log in to access your strategic blueprint.
+            Log in to access your strategic blueprint
           </p>
         </div>
         <Suspense fallback={<div className="text-gray-400 text-center">Loading...</div>}>
