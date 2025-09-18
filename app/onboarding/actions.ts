@@ -3,7 +3,9 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import puppeteer from 'puppeteer';
 
+// --- TYPE DEFINITIONS ---
 type AnalysisResult = {
   inferred_niche: string;
   inferred_audience: string;
@@ -11,69 +13,84 @@ type AnalysisResult = {
   tone_of_voice: string;
 };
 
-// This function analyzes the channel URL using the Gemini API.
-export async function analyzeChannel(
-  formData: FormData
-): Promise<{ data?: AnalysisResult; error?: string }> {
-  const channelUrl = formData.get("channelUrl");
-
-  if (!channelUrl || typeof channelUrl !== "string") {
-    return { error: "Channel URL is required." };
-  }
-
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-
+// --- ROBUST SCRAPER FUNCTION (Internal to this file) ---
+async function scrapeYouTubeChannel(channelUrl: string): Promise<string> {
+  console.log(`[RAG] Launching browser to scrape: ${channelUrl}`);
+  let browser;
   try {
-    const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
-      generationConfig: {
-        responseMimeType: "application/json",
-      },
+    browser = await puppeteer.launch();
+    const page = await browser.newPage();
+    await page.goto(`${channelUrl}/videos`, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#video-title');
+
+    const scrapedData = await page.evaluate(() => {
+      const channelName = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || 'Unknown Channel';
+      const videoTitles = Array.from(document.querySelectorAll('#video-title'))
+                                .map(el => (el as HTMLElement).innerText)
+                                .slice(0, 15);
+      return { channelName, videoTitles };
     });
 
-    const prompt = `
-      You are an expert YouTube channel analyst. Your task is to perform a deep analysis of the provided YouTube channel URL.
-      Based on the channel's public information (video titles, descriptions, community posts, about page), you must infer the following attributes.
-      Your response MUST be a valid JSON object with ONLY the following keys and appropriate string or string array values: "inferred_niche", "inferred_audience", "content_pillars", "tone_of_voice".
-
-      YouTube Channel URL: ${channelUrl}
-    `;
-
-    // Implement retry mechanism
-    const MAX_RETRIES = 3;
-    let lastError;
-    
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-      try {
-        const result = await model.generateContent(prompt);
-        const responseText = result.response.text();
-        const analysisResult: AnalysisResult = JSON.parse(responseText);
-        return { data: analysisResult };
-      } catch (error) {
-        console.error(`[Server Action] Attempt ${attempt}/${MAX_RETRIES} failed:`, error);
-        lastError = error;
-        
-        // If this is not the last attempt, wait before retrying
-        if (attempt < MAX_RETRIES) {
-          // Exponential backoff: 1s, 2s, 4s, etc.
-          const delay = attempt * 1000;
-          await new Promise(resolve => setTimeout(resolve, delay));
-        }
-      }
+    if (scrapedData.videoTitles.length === 0) {
+      throw new Error("Could not find any video titles after rendering the page.");
     }
     
-    // All retries failed
-    return { error: `Failed to analyze the channel after ${MAX_RETRIES} attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}. The AI service may be temporarily unavailable.` };
+    const context = `Channel Name: ${scrapedData.channelName}\nRecent Video Titles:\n- ${scrapedData.videoTitles.join('\n- ')}`;
+    console.log('[RAG] Scrape successful.');
+    return context;
   } catch (error) {
-    console.error("[Server Action] An error occurred during AI analysis:", error);
-    return { error: "Failed to analyze the channel. Please ensure the URL is correct." };
+    console.error('[RAG] Scraping with Puppeteer failed:', error);
+    throw new Error('Failed to retrieve live data from the YouTube channel.');
+  } finally {
+    if (browser) await browser.close();
   }
 }
 
-// This function saves the profile data, including the extracted username.
+// --- ACTION 1: ANALYZE CHANNEL ---
+// This function ONLY scrapes and analyzes, then returns the data to the client.
+export async function analyzeChannel(
+  formData: FormData
+): Promise<{ data?: AnalysisResult; error?: string }> {
+  const channelUrl = formData.get("channelUrl") as string;
+  if (!channelUrl) {
+    return { error: "Channel URL is required." };
+  }
+
+  try {
+    const channelContext = await scrapeYouTubeChannel(channelUrl);
+
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
+
+    const prompt = `
+      You are an expert YouTube channel analyst. Based ONLY on the following live data, analyze the channel.
+      Your response MUST be a valid JSON object with ONLY these keys: "inferred_niche", "inferred_audience", "content_pillars", "tone_of_voice".
+
+      --- Scraped Channel Data ---
+      ${channelContext}
+      --- End of Data ---
+    `;
+    
+    const result = await model.generateContent(prompt);
+    const analysisResult: AnalysisResult = JSON.parse(result.response.text());
+    
+    return { data: analysisResult };
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+    console.error("[Server Action] Analysis failed:", errorMessage);
+    return { error: errorMessage };
+  }
+}
+
+// --- ACTION 2: CONFIRM AND SAVE PROFILE ---
+// This function takes the analysis data from the client and saves it.
 export async function confirmAndSaveProfile(
   analysisData: AnalysisResult,
-  channelUrl: string // It now accepts the channelUrl
+  channelUrl: string
 ) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -82,34 +99,19 @@ export async function confirmAndSaveProfile(
     return { error: "You must be logged in to save a profile." };
   }
 
-  // --- Logic to extract username from URL ---
-  let username = null;
-  try {
-    // Handles URLs like https://www.youtube.com/@VarunMayya
-    if (channelUrl.includes('/@')) {
-      username = channelUrl.split('/@')[1].split('/')[0];
-    }
-    // You could add more logic here for other URL formats like /channel/ or /c/
-  } catch (e) {
-    console.error("Could not parse username from channel URL:", e);
-  }
-  console.log(`[Server Action] Extracted username: ${username}`);
-  // --- End of username logic ---
-
+  // Robust username extraction
+  const match = channelUrl.match(/(?:youtube\.com\/(?:@|c\/|channel\/))([^/]+)/);
+  const username = match ? match[1] : null;
+ 
   const profileData = {
     id: user.id,
-    username: username, // Save the newly extracted username
-    inferred_niche: analysisData.inferred_niche,
-    inferred_audience: analysisData.inferred_audience,
-    content_pillars: analysisData.content_pillars,
-    tone_of_voice: analysisData.tone_of_voice,
+    username,
+    ...analysisData,
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await supabase
-    .from('profiles')
-    .update(profileData)
-    .eq('id', user.id);
+  // Use .upsert() for safety
+  const { error } = await supabase.from('profiles').upsert(profileData).eq('id', user.id);
 
   if (error) {
     console.error("[Server Action] Error saving profile:", error);
