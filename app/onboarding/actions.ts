@@ -3,7 +3,8 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import puppeteer from 'puppeteer';
+import puppeteer from 'puppeteer-core';
+import chromium from '@sparticuz/chromium';
 
 // --- TYPE DEFINITIONS ---
 type AnalysisResult = {
@@ -13,13 +14,31 @@ type AnalysisResult = {
   tone_of_voice: string;
 };
 
-// --- ROBUST SCRAPER FUNCTION (Internal to this file) ---
+// --- UPDATED SCRAPER FUNCTION ---
 async function scrapeYouTubeChannel(channelUrl: string): Promise<string> {
-  console.log(`[RAG] Launching browser to scrape: ${channelUrl}`);
+  console.log(`[RAG] Launching browser...`);
   let browser;
   try {
-    browser = await puppeteer.launch();
+    const executablePath = process.env.NODE_ENV === 'development' 
+      ? process.env.CHROMIUM_PATH
+      : await chromium.executablePath();
+
+    if (!executablePath) {
+      throw new Error("Chromium path not found. Make sure CHROMIUM_PATH is set in .env.local for development.");
+    }
+    
+    // --- THIS IS THE CORRECTED BLOCK ---
+    browser = await puppeteer.launch({
+      args: chromium.args,
+      executablePath,
+      // Use the boolean 'true' which is compatible with all versions.
+      headless: true, 
+      defaultViewport: null, 
+    });
+    // --- END OF CORRECTION ---
+
     const page = await browser.newPage();
+    console.log(`[RAG] Navigating to ${channelUrl}/videos`);
     await page.goto(`${channelUrl}/videos`, { waitUntil: 'networkidle2' });
     await page.waitForSelector('#video-title');
 
@@ -36,7 +55,6 @@ async function scrapeYouTubeChannel(channelUrl: string): Promise<string> {
     }
     
     const context = `Channel Name: ${scrapedData.channelName}\nRecent Video Titles:\n- ${scrapedData.videoTitles.join('\n- ')}`;
-    console.log('[RAG] Scrape successful.');
     return context;
   } catch (error) {
     console.error('[RAG] Scraping with Puppeteer failed:', error);
@@ -46,19 +64,16 @@ async function scrapeYouTubeChannel(channelUrl: string): Promise<string> {
   }
 }
 
-// --- ACTION 1: ANALYZE CHANNEL ---
-// This function ONLY scrapes and analyzes, then returns the data to the client.
+// --- ACTION 1 & 2 (No changes below this line) ---
+
 export async function analyzeChannel(
   formData: FormData
 ): Promise<{ data?: AnalysisResult; error?: string }> {
   const channelUrl = formData.get("channelUrl") as string;
-  if (!channelUrl) {
-    return { error: "Channel URL is required." };
-  }
+  if (!channelUrl) { return { error: "Channel URL is required." }; }
 
   try {
     const channelContext = await scrapeYouTubeChannel(channelUrl);
-
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
     const model = genAI.getGenerativeModel({
       model: "gemini-1.5-flash",
@@ -68,7 +83,6 @@ export async function analyzeChannel(
     const prompt = `
       You are an expert YouTube channel analyst. Based ONLY on the following live data, analyze the channel.
       Your response MUST be a valid JSON object with ONLY these keys: "inferred_niche", "inferred_audience", "content_pillars", "tone_of_voice".
-
       --- Scraped Channel Data ---
       ${channelContext}
       --- End of Data ---
@@ -76,9 +90,7 @@ export async function analyzeChannel(
     
     const result = await model.generateContent(prompt);
     const analysisResult: AnalysisResult = JSON.parse(result.response.text());
-    
     return { data: analysisResult };
-
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
     console.error("[Server Action] Analysis failed:", errorMessage);
@@ -86,20 +98,14 @@ export async function analyzeChannel(
   }
 }
 
-// --- ACTION 2: CONFIRM AND SAVE PROFILE ---
-// This function takes the analysis data from the client and saves it.
 export async function confirmAndSaveProfile(
   analysisData: AnalysisResult,
   channelUrl: string
 ) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  if (!user) { return { error: "You must be logged in to save a profile." }; }
 
-  if (!user) {
-    return { error: "You must be logged in to save a profile." };
-  }
-
-  // Robust username extraction
   const match = channelUrl.match(/(?:youtube\.com\/(?:@|c\/|channel\/))([^/]+)/);
   const username = match ? match[1] : null;
  
@@ -110,9 +116,7 @@ export async function confirmAndSaveProfile(
     updated_at: new Date().toISOString(),
   };
 
-  // Use .upsert() for safety
   const { error } = await supabase.from('profiles').upsert(profileData).eq('id', user.id);
-
   if (error) {
     console.error("[Server Action] Error saving profile:", error);
     return { error: "Could not save your profile. Please try again." };
