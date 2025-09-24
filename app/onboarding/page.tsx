@@ -7,7 +7,7 @@ import { analyzeChannel, deepAnalyzeChannel, confirmAndSaveProfile } from './act
 type AnalysisResult = {
   inferred_niche: string;
   inferred_audience: string;
-  content_pillars: string[];
+  content_pillars: string[] | string; // Type can now be an array OR a string
   tone_of_voice: string;
 };
 
@@ -28,7 +28,7 @@ export default function OnboardingPage() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMessage, setLoadingMessage] = useState(loadingMessages[0]);
-  const [isDeepAnalysis, setIsDeepAnalysis] = useState(false); // State for the checkbox
+  const [isDeepAnalysis, setIsDeepAnalysis] = useState(false);
 
   useEffect(() => {
     if (isLoading) {
@@ -75,9 +75,16 @@ export default function OnboardingPage() {
     };
     setIsSaving(true);
     setError(null);
-    // Destructure to remove channelName before saving, as it's not in the DB
-    const { ...dataToSave } = analysisResult;
-    const result = await confirmAndSaveProfile(dataToSave, channelUrl);
+    
+    const { channelName, ...dataToSave } = analysisResult;
+    // Convert content_pillars to array if it's a string
+    const normalizedData = {
+      ...dataToSave,
+      content_pillars: Array.isArray(dataToSave.content_pillars) 
+        ? dataToSave.content_pillars 
+        : [dataToSave.content_pillars]
+    };
+    const result = await confirmAndSaveProfile(normalizedData, channelUrl);
     if (result?.error) {
       setIsSaving(false);
       setError(result.error);
@@ -150,7 +157,21 @@ export default function OnboardingPage() {
               <div className="space-y-4 text-left">
                   <div><p className="font-semibold text-indigo-400">Inferred Niche:</p><p className="text-gray-300">{analysisResult.inferred_niche}</p></div>
                   <div><p className="font-semibold text-indigo-400">Likely Audience:</p><p className="text-gray-300">{analysisResult.inferred_audience}</p></div>
-                  <div><p className="font-semibold text-indigo-400">Core Content Pillars:</p><ul className="list-disc list-inside text-gray-300">{analysisResult.content_pillars.map(pillar => <li key={pillar}>{pillar}</li>)}</ul></div>
+                  
+                  {/* --- THIS IS THE FIX --- */}
+                  <div>
+                    <p className="font-semibold text-indigo-400">Core Content Pillars:</p>
+                    {Array.isArray(analysisResult.content_pillars) ? (
+                      <ul className="list-disc list-inside text-gray-300">
+                        {analysisResult.content_pillars.map(pillar => <li key={pillar}>{pillar}</li>)}
+                      </ul>
+                    ) : (
+                      // Fallback for when the AI returns a string instead of an array
+                      <p className="text-gray-300">{analysisResult.content_pillars}</p>
+                    )}
+                  </div>
+                  {/* --- END OF FIX --- */}
+
                   <div><p className="font-semibold text-indigo-400">Your Tone of Voice:</p><p className="text-gray-300">{analysisResult.tone_of_voice}</p></div>
               </div>
               
