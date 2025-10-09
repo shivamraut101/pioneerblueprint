@@ -71,7 +71,7 @@ export async function generateContentIdeas(
 
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
     const prompt = `
@@ -124,7 +124,7 @@ export async function generateScriptOutline(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert YouTube scriptwriter...
@@ -166,7 +166,7 @@ export async function reiterateContent(
   }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+  const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
 
   try {
     const prompt = `
@@ -212,7 +212,7 @@ export async function generateThumbnailIdeas(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
 
@@ -269,7 +269,7 @@ export async function generateShortsScript(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are a scriptwriter for viral short-form videos (Reels/Shorts).
@@ -320,7 +320,7 @@ export async function reiterateShortsScript(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert short-form video script editor...
@@ -469,7 +469,7 @@ export async function defineTargetAudience(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     // This prompt is a direct, dynamic translation of the one from your base code.
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -554,7 +554,7 @@ export async function reiterateAudiencePersona(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert marketing strategist. A creator needs you to refine an existing audience persona based on their feedback.
@@ -605,7 +605,7 @@ export async function optimizeSEO(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
 
@@ -694,7 +694,7 @@ export async function reiterateSEOPack(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
     const prompt = `
@@ -754,7 +754,7 @@ export async function repurposeForText(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
     const prompt = `
@@ -845,7 +845,7 @@ export async function reiterateRepurposedContent(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
     const prompt = `
@@ -901,7 +901,7 @@ export async function draftSocialPosts(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
 
@@ -987,7 +987,7 @@ export async function reiterateSocialPosts(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
     const prompt = `
@@ -1042,7 +1042,7 @@ export async function draftPitchEmail(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
 
     // The prompt is now much more powerful with the added script context.
     const prompt = `
@@ -1135,7 +1135,7 @@ export async function reiteratePitchEmail(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     const prompt = `
       **SYSTEM INSTRUCTION:**
       You are an expert business communication coach. A creator needs you to refine an existing sponsorship pitch email.
@@ -1216,7 +1216,7 @@ export async function reiterateThumbnailIdeas(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
     const prompt = `
@@ -1291,7 +1291,7 @@ export async function spotTrend(
   
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || process.env.AI_MODEL || "gemini-2.5-flash" });
     
     // This prompt is a direct translation of your original base code prompt.
     const topicClause = topic ? `related to the topic of "${topic}"` : '';
@@ -1335,7 +1335,7 @@ export async function analyzeCompetitor(
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     
     const prompt = `
       **SYSTEM INSTRUCTION:**
@@ -1395,7 +1395,7 @@ export async function scheduleContentCalendar(): Promise<{ data?: string; error?
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
     
     // 3. This prompt is a direct translation of your original base code prompt.
     const prompt = `
@@ -1435,7 +1435,7 @@ export async function generateECGContentSlate(
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json" } });
     
     const prompt = `
       **SYSTEM INSTRUCTION:**
