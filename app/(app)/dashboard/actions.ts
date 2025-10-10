@@ -1288,30 +1288,82 @@ export async function spotTrend(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) { return { error: "You must be logged in." }; }
-  
+
+  // Fetch the user's profile for personalization
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile) {
+    return {
+      error: "Your profile could not be found. Please try re-onboarding.",
+    };
+  }
+
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || process.env.AI_MODEL || "gemini-2.5-flash" });
-    
-    // This prompt is a direct translation of your original base code prompt.
+    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
+
+    // Personalize the prompt using profile data
     const topicClause = topic ? `related to the topic of "${topic}"` : '';
     const prompt = `
-      You are an expert Indian creator economy trend analyst. Your task is to identify one emerging, actionable trend in brand sponsorships, digital marketing, or the creator economy in India right now ${topicClause}.
-      Your response MUST be structured exactly like this example, with the same headings and formatting using Markdown:
+      **SYSTEM INSTRUCTION:**
+      You are a world-class Indian creator economy analyst with deep expertise in digital marketing trends, brand partnerships, and the Indian content ecosystem. You have access to real-time data and understand the nuances of the Indian market across tier-1, tier-2, and tier-3 cities.
 
-      ### Trend: [Name of the Trend]
-      [Detailed paragraph explaining what the trend is, why it's happening now, and providing specific, real-world Indian examples if possible. Make it insightful and actionable.]
+      **CREATOR PROFILE ANALYSIS:**
+      - Primary Niche: ${profile.inferred_niche}
+      - Content Pillars: ${profile.content_pillars.join(", ")}
+      - Brand Voice: ${profile.tone_of_voice}
+      - Target Demographics: ${profile.inferred_audience}
+      
+      **MISSION:**
+      Identify ONE high-impact, emerging trend in the Indian creator economy ${topicClause} that represents a clear monetization opportunity for this specific creator. Focus on trends that are:
+      - Currently gaining momentum (last 30-60 days)
+      - Aligned with the creator's existing content pillars
+      - Actionable within the next 3-6 months
+      - Backed by real market data or case studies
 
-      ### Why It Matters
-      - **For Creators:**
-          - [Bullet point 1 explaining a specific opportunity or threat for creators]
-          - [Bullet point 2 explaining a specific opportunity or threat for creators]
-      - **For Marketers & Brands:**
-          - [Bullet point 1 explaining a specific opportunity or threat for brands]
-          - [Bullet point 2 explaining a specific opportunity or threat for brands]
+      **RESPONSE FORMAT:**
+      Structure your analysis using this exact format:
 
-      ### Suggested Video Title
-      [A compelling, high-CTR YouTube title for a video about this trend.]
+      ## 🚀 Trend Spotlight: [Compelling Trend Name]
+
+      ### What's Happening Right Now
+      [2-3 sentences explaining the trend with specific data points, statistics, or real examples from Indian creators/brands. Include timeline context and momentum indicators.]
+
+      ### Market Intelligence
+      **Current Market Size/Growth:** [Specific numbers or percentages if available]
+      **Key Players:** [Name 2-3 brands/creators already capitalizing on this]
+      **Geographic Focus:** [Which Indian markets/cities are leading this trend]
+
+      ### Personalized Opportunity Assessment
+      **Direct Impact on Your Channel:**
+      - 💰 **Revenue Potential:** [Specific monetization avenue tied to their niche]
+      - 📈 **Growth Leverage:** [How this trend can accelerate their channel growth]
+      - 🎯 **Audience Alignment:** [Why their specific audience will respond to this trend]
+
+      **Brand Partnership Angles:**
+      - [Specific type of brand/industry that would sponsor this content]
+      - [Estimated partnership value range or collaboration format]
+      - [Unique positioning advantage for this creator]
+
+      ### Competitive Landscape
+      **First-Mover Advantage:** [What window of opportunity exists]
+      **Saturation Risk:** [Timeline before market becomes crowded]
+
+      ### Immediate Action Plan
+      1. **Week 1-2:** [Specific first step]
+      2. **Week 3-4:** [Content creation milestone]
+      3. **Month 2-3:** [Partnership outreach strategy]
+
+      ### 🔥 Viral Video Concept
+      **Title:** "[High-CTR title optimized for Indian audience]"
+      **Hook Strategy:** [First 3-second hook idea]
+      **Value Proposition:** [Key takeaway for viewers]
+
+      **Pro Tip:** [One actionable insider insight or lesser-known opportunity within this trend]
     `;
     const result = await model.generateContent(prompt);
     return { data: result.response.text() };
