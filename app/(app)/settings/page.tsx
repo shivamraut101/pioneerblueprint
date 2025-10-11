@@ -1,45 +1,37 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
-import { SettingsForm } from "@/components/SettingsForm";
+import LanguagePreferencesSection from "@/components/settings/LanguagePreferencesSection";
+import ProfileSection from "@/components/settings/ProfileSection";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
-// This is the main Server Component for the settings page
-export default async function SettingsPage() {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-        redirect('/login');
-    }
-
-    // Fetch the user's current profile to pass to the form
-    const { data: profile } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-    
-    if (!profile) {
-        // If for some reason there is no profile, send them to onboarding to create one
-        redirect('/onboarding');
-    }
-
+export default function SettingsPage() {
     return (
-        <div className="animate-fade-in">
-            <header className="mb-12">
-                <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white">
-                    Profile & Settings
+        <div className="bg-[#050816] min-h-screen text-[#e5e7eb] flex items-center justify-center p-4 sm:p-6 md:p-8">
+            <div className="w-full max-w-2xl bg-[#0d1321]/80 backdrop-blur-lg rounded-xl shadow-lg border border-[#1f2a44] p-6 sm:p-8">
+                <h1 className="text-3xl sm:text-4xl font-extrabold text-white mb-8 text-center tracking-tight">
+                    Settings
                 </h1>
-                <p className="mt-4 text-lg text-gray-400">
-                    Manage your account and customize your AI&apos;s personality.
-                </p>
-            </header>
-            
-            <main>
-                {/* We render the interactive client component, passing the server-fetched data as a prop */}
-                <SettingsForm profile={profile} />
-
-                {/* We will add the Account Management (e.g., change password) section here later */}
-            </main>
+                <Tabs defaultValue="profile" className="w-full">
+                    <TabsList className="flex justify-center mb-8 gap-2 bg-[#1f2a44]/50 rounded-lg p-1">
+                        <TabsTrigger
+                            value="profile"
+                            className="flex-1 py-2 px-4 text-sm sm:text-base font-medium text-[#e5e7eb] rounded-md hover:bg-[#3b82f6]/20 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6] focus:ring-offset-2 focus:ring-offset-[#0d1321] transition-colors data-[state=active]:bg-[#3b82f6] data-[state=active]:text-white"
+                        >
+                            Profile
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="language"
+                            className="flex-1 py-2 px-4 text-sm sm:text-base font-medium text-[#e5e7eb] rounded-md hover:bg-[#3b82f6]/20 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6] focus:ring-offset-2 focus:ring-offset-[#0d1321] transition-colors data-[state=active]:bg-[#3b82f6] data-[state=active]:text-white"
+                        >
+                            Language & Audience
+                        </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="profile" className="mt-4">
+                        <ProfileSection />
+                    </TabsContent>
+                    <TabsContent value="language" className="mt-4">
+                        <LanguagePreferencesSection />
+                    </TabsContent>
+                </Tabs>
+            </div>
         </div>
     );
 }

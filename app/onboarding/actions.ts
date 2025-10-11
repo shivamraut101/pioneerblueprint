@@ -424,5 +424,5 @@ export async function confirmAndSaveProfile(
   }
 
   console.log(`[Save Profile] Profile saved successfully for user ${user.id}. Redirecting...`);
-  redirect('/dashboard');
+  redirect('/onboarding/language');
 }

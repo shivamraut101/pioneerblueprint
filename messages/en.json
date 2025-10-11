@@ -1,0 +1,46 @@
+{
+    "menu": {
+      "home": "Home",
+      "about": "About",
+      "settings": "Settings",
+      "profile": "Profile",
+      "logout": "Logout"
+    },
+    "settings": {
+      "title": "Settings",
+      "profile": "Profile & Account",
+      "language": "Language & Audience",
+      "save": "Save Preferences",
+      "success": "Preferences saved!",
+      "error": "Failed to save preferences. Please try again."
+    },
+    "profile": {
+      "header": "Profile & Settings",
+      "description": "Manage your account and customize your AI's personality.",
+      "save": "Save Profile",
+      "success": "Profile updated successfully!"
+    },
+    "language": {
+      "header": "Language & Audience Preferences",
+      "description": "Personalize your experience and AI outputs based on your audience.",
+      "region": "Where is most of your audience from?",
+      "region_help": "This helps us suggest common languages and dialects for your region.",
+      "languages": "Which language(s) do you use to talk to your audience?",
+      "languages_help": "Choose all languages you use in your videos or posts. You can mix languages!",
+      "dialect": "Do you use a specific dialect or style?",
+      "dialect_help": "Dialect or style adds authenticity—e.g., Mumbai Hindi, Chennai Tamil, YouTube slang.",
+      "app_language": "What language do you prefer for the app interface?",
+      "app_language_help": "This changes the app UI language.",
+      "continue": "Save Preferences & Continue"
+    },
+    "onboarding": {
+      "welcome": "Welcome to Pioneer Blueprint!",
+      "start": "Get Started"
+    },
+    "general": {
+      "cancel": "Cancel",
+      "back": "Back",
+      "next": "Next",
+      "submit": "Submit"
+    }
+  }

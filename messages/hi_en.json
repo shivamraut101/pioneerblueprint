@@ -1,0 +1,46 @@
+{
+    "menu": {
+      "home": "Home",
+      "about": "About",
+      "settings": "Settings",
+      "profile": "Profile",
+      "logout": "Logout"
+    },
+    "settings": {
+      "title": "Settings",
+      "profile": "Profile & Account",
+      "language": "Language & Audience",
+      "save": "Preferences Save Karlo",
+      "success": "Preferences Save Ho Gayi!",
+      "error": "Preferences Save Karne Mein Problem Aayi. Dubara Try Karo."
+    },
+    "profile": {
+      "header": "Profile & Settings",
+      "description": "Account Manage Karo aur apne AI ki Personality Customize Karo.",
+      "save": "Profile Save Karo",
+      "success": "Profile Successfully Update Ho Gayi!"
+    },
+    "language": {
+      "header": "Language & Audience Preferences",
+      "description": "Aapka Experience aur AI Output apke Audience ke hisaab se personalize hoga.",
+      "region": "Aapke Audience Zyada Kahan Se Hai?",
+      "region_help": "Ye aapke region ke common language aur dialect suggest karega.",
+      "languages": "Apne Audience Se Kaun Kaun Si Language Mein Baat Karte Ho?",
+      "languages_help": "Sari languages select karo jo video ya post mein use hoti hain. Mix bhi kar sakte ho!",
+      "dialect": "Kya Apko Specific Dialect Ya Style Pasand Hai?",
+      "dialect_help": "Dialect ya style se authenticity aati hai—jaise Mumbai Hindi, Chennai Tamil, YouTube slang.",
+      "app_language": "App Interface Kis Language Mein Chahiye?",
+      "app_language_help": "Isse app UI ki language change hoti hai.",
+      "continue": "Preferences Save Karke Aage Badho"
+    },
+    "onboarding": {
+      "welcome": "Pioneer Blueprint Mein Welcome!",
+      "start": "Shuru Karo"
+    },
+    "general": {
+      "cancel": "Cancel",
+      "back": "Peeche",
+      "next": "Aage",
+      "submit": "Submit"
+    }
+  }
