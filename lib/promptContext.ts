@@ -1,4 +1,12 @@
-export function buildLanguageInstructions(profile: any) {
+export interface ProfileContext {
+  content_languages?: string | string[];
+  dialect?: string;
+  region?: string;
+  tone_of_voice?: string;
+  [key: string]: unknown;
+}
+
+export function buildLanguageInstructions(profile: ProfileContext) {
     const languages = Array.isArray(profile.content_languages) ? profile.content_languages : [profile.content_languages];
     const mainLang = languages?.[0] || "English";
     const dialect = profile.dialect || "";

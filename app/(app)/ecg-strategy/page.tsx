@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getSavedSlates, deleteStrategicSlate } from "@/app/(app)/dashboard/actions";
+import { getSavedSlates, deleteStrategicSlate } from "@/lib/actions";
 import { SlateGenerator } from "@/components/SlateGenerator";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

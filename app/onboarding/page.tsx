@@ -76,6 +76,7 @@ export default function OnboardingPage() {
     setIsSaving(true);
     setError(null);
     
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { channelName, ...dataToSave } = analysisResult;
     // Convert content_pillars to array if it's a string
     const normalizedData = {

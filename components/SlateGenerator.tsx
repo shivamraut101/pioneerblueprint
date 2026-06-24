@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { generateECGContentSlate, createContentFromIdea, saveStrategicSlate } from '@/app/(app)/dashboard/actions';
+import { generateECGContentSlate, createContentFromIdea, saveStrategicSlate } from '@/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -34,6 +35,7 @@ export function SlateGenerator({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const router = useRouter();
+  const [, startTransition] = useTransition();
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,29 +65,33 @@ export function SlateGenerator({
     setIsLoading(false);
   };
 
-  const handleSaveSlate = async () => {
+  const handleSaveSlate = () => {
     if (!activeSlate) return;
     setIsSaving(true);
     setSaveSuccess(false);
     // Pass the topic from the parent's state
-    const result = await saveStrategicSlate(activeTopic, activeSlate);
-    if (result.error) {
-      alert(result.error);
-    } else {
-      setSaveSuccess(true);
-      // In the future, we could trigger a refresh of the saved slates list here
-      setTimeout(() => setSaveSuccess(false), 2000);
-    }
-    setIsSaving(false);
+    startTransition(async () => {
+      const result = await saveStrategicSlate(activeTopic, activeSlate);
+      if (result.error) {
+        alert(result.error);
+      } else {
+        setSaveSuccess(true);
+        // In the future, we could trigger a refresh of the saved slates list here
+        setTimeout(() => setSaveSuccess(false), 2000);
+      }
+      setIsSaving(false);
+    });
   };
 
-  const handleAddToContent = async (idea: Idea) => {
-    const result = await createContentFromIdea(idea);
-    if (result.data) {
-      router.push(`/my-content/${result.data.newContentId}`);
-    } else if (result.error) {
-      alert(result.error);
-    }
+  const handleAddToContent = (idea: Idea) => {
+    startTransition(async () => {
+      const result = await createContentFromIdea(idea);
+      if (result.data) {
+        router.push(`/my-content/${result.data.newContentId}`);
+      } else if (result.error) {
+        alert(result.error);
+      }
+    });
   };
   
   const getCategoryBadgeColor = (category: 'E' | 'C' | 'G') => {
@@ -98,10 +104,10 @@ export function SlateGenerator({
   };
 
   return (
-    <Card className="bg-card border-border">
+    <Card className="glass-panel border-purple-900/40">
       <CardHeader className="pb-4">
-        <CardTitle className="text-3xl font-bold text-gray-900">Create Your Content Slate</CardTitle>
-        <CardDescription className="text-gray-600 text-lg">
+        <CardTitle className="text-3xl font-bold text-white tracking-tight">Create Your Content Slate</CardTitle>
+        <CardDescription className="text-gray-300 text-lg">
           Generate a vibrant 10-idea slate for YouTube & Instagram using the ECG framework. Enter a topic to spark ideas!
         </CardDescription>
       </CardHeader>
@@ -132,21 +138,27 @@ export function SlateGenerator({
               <AccordionTrigger className="text-xl font-semibold text-blue-600 hover:text-blue-700 hover:no-underline py-3 px-4 rounded-t-lg bg-blue-50">Evergreen Ideas ({activeSlate.evergreen.length})</AccordionTrigger>
               <AccordionContent className="pt-4 space-y-4 px-4">
                 {activeSlate.evergreen.map((idea, index) => (
-                  <div key={`e-${index}`} className="p-4 rounded-lg bg-gray-50 border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-2">
+                  <motion.div 
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    key={`e-${index}`} 
+                    className="p-5 rounded-xl bg-white/5 backdrop-blur-sm border border-blue-500/20 shadow-lg hover:shadow-blue-500/10 transition-all"
+                  >
+                    <div className="flex items-center gap-2 mb-3">
                       <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${getCategoryBadgeColor(idea.category)} transition-colors`}>Evergreen</span>
                     </div>
-                    <h4 className="font-semibold text-gray-900 text-lg">{idea.title}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{idea.description}</p>
+                    <h4 className="font-semibold text-white text-lg">{idea.title}</h4>
+                    <p className="text-sm text-gray-300 mt-2 leading-relaxed">{idea.description}</p>
                     <Button 
                       onClick={() => handleAddToContent(idea)} 
                       variant="outline" 
                       size="sm" 
-                      className="mt-3 bg-white border-purple-400 text-purple-600 hover:bg-purple-50 hover:text-purple-700 rounded-lg"
+                      className="mt-4 bg-transparent border-blue-400/50 text-blue-300 hover:bg-blue-500/20 hover:text-white rounded-lg transition-colors"
                     >
                       <PlusCircle className="mr-2 h-4 w-4" /> Add to Content
                     </Button>
-                  </div>
+                  </motion.div>
                 ))}
               </AccordionContent>
             </AccordionItem>
@@ -155,21 +167,27 @@ export function SlateGenerator({
               <AccordionTrigger className="text-xl font-semibold text-green-600 hover:text-green-700 hover:no-underline py-3 px-4 bg-green-50">Growth Ideas ({activeSlate.growth.length})</AccordionTrigger>
               <AccordionContent className="pt-4 space-y-4 px-4">
                 {activeSlate.growth.map((idea, index) => (
-                  <div key={`g-${index}`} className="p-4 rounded-lg bg-gray-50 border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-2">
+                  <motion.div 
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    key={`g-${index}`} 
+                    className="p-5 rounded-xl bg-white/5 backdrop-blur-sm border border-green-500/20 shadow-lg hover:shadow-green-500/10 transition-all"
+                  >
+                    <div className="flex items-center gap-2 mb-3">
                       <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${getCategoryBadgeColor(idea.category)} transition-colors`}>Growth</span>
                     </div>
-                    <h4 className="font-semibold text-gray-900 text-lg">{idea.title}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{idea.description}</p>
+                    <h4 className="font-semibold text-white text-lg">{idea.title}</h4>
+                    <p className="text-sm text-gray-300 mt-2 leading-relaxed">{idea.description}</p>
                     <Button 
                       onClick={() => handleAddToContent(idea)} 
                       variant="outline" 
                       size="sm" 
-                      className="mt-3 bg-white border-purple-400 text-purple-600 hover:bg-purple-50 hover:text-purple-700 rounded-lg"
+                      className="mt-4 bg-transparent border-green-400/50 text-green-300 hover:bg-green-500/20 hover:text-white rounded-lg transition-colors"
                     >
                       <PlusCircle className="mr-2 h-4 w-4" /> Add to Content
                     </Button>
-                  </div>
+                  </motion.div>
                 ))}
               </AccordionContent>
             </AccordionItem>
@@ -178,21 +196,27 @@ export function SlateGenerator({
               <AccordionTrigger className="text-xl font-semibold text-pink-600 hover:text-pink-700 hover:no-underline py-3 px-4 rounded-b-lg bg-pink-50">Trend Latching Ideas ({activeSlate.controversial.length})</AccordionTrigger>
               <AccordionContent className="pt-4 space-y-4 px-4">
                 {activeSlate.controversial.map((idea, index) => (
-                  <div key={`c-${index}`} className="p-4 rounded-lg bg-gray-50 border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-2">
+                  <motion.div 
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    key={`c-${index}`} 
+                    className="p-5 rounded-xl bg-white/5 backdrop-blur-sm border border-pink-500/20 shadow-lg hover:shadow-pink-500/10 transition-all"
+                  >
+                    <div className="flex items-center gap-2 mb-3">
                       <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${getCategoryBadgeColor(idea.category)} transition-colors`}>Trend Latching</span>
                     </div>
-                    <h4 className="font-semibold text-gray-900 text-lg">{idea.title}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{idea.description}</p>
+                    <h4 className="font-semibold text-white text-lg">{idea.title}</h4>
+                    <p className="text-sm text-gray-300 mt-2 leading-relaxed">{idea.description}</p>
                     <Button 
                       onClick={() => handleAddToContent(idea)} 
                       variant="outline" 
                       size="sm" 
-                      className="mt-3 bg-white border-purple-400 text-purple-600 hover:bg-purple-50 hover:text-purple-700 rounded-lg"
+                      className="mt-4 bg-transparent border-pink-400/50 text-pink-300 hover:bg-pink-500/20 hover:text-white rounded-lg transition-colors"
                     >
                       <PlusCircle className="mr-2 h-4 w-4" /> Add to Content
                     </Button>
-                  </div>
+                  </motion.div>
                 ))}
               </AccordionContent>
             </AccordionItem>

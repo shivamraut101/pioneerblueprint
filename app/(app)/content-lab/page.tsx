@@ -1,7 +1,4 @@
-import { CalendarScheduler } from "@/components/CalendarScheduler";
-import { CompetitorAnalyzer } from "@/components/CompetitorAnalyzer";
 import { IdeaGeneratorLab } from "@/components/IdeaGeneratorLab";
-import { TrendSpotter } from "@/components/TrendSpotter";
 
 export default function ContentLabPage() {
   return (
@@ -11,16 +8,12 @@ export default function ContentLabPage() {
           AI-Powered Content Lab
         </h1>
         <p className="mt-4 text-lg text-gray-400">
-          Accelerate your workflow from ideation to promotion with these strategic tools.
+          Generate content ideas grounded in your founder model and funnel.
         </p>
       </header>
-      
+
       <div className="space-y-8">
         <IdeaGeneratorLab />
-        <TrendSpotter /> 
-        <CompetitorAnalyzer />
-        <CalendarScheduler />
-        {/* We will add the other tools (Trend Spotter, etc.) here in the next steps */}
       </div>
     </div>
   );

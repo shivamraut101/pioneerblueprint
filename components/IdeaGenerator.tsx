@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from 'react';
-import { generateContentIdeas, generateScriptOutline, saveContent, reiterateContent } from '@/app/(app)/dashboard/actions';
+import { useState, useTransition } from 'react';
+import { motion } from 'framer-motion';
+import { generateContentIdeas, generateScriptOutline, saveContent, reiterateContent } from '@/lib/actions';
 
 // Shadcn/UI Component Imports
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function IdeaGenerator() {
   const [savedContentId, setSavedContentId] = useState<string | null>(null);
   const [iterationPrompt, setIterationPrompt] = useState('');
   const [isReiterating, setIsReiterating] = useState(false);
+  const [, startTransition] = useTransition();
 
   const handleIdeaSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setIsLoading(true); setIdeas([]);
@@ -54,22 +56,26 @@ export function IdeaGenerator() {
     setIsModalLoading(false);
   };
 
-  const handleSaveScript = async () => {
+  const handleSaveScript = () => {
     if (!currentIdea || !modalContent) return;
     setIsModalLoading(true);
-    const result = await saveContent(currentIdea, modalContent);
-    if (result.error) { alert(result.error); } else if (result.data) { setSavedContentId(result.data.id); }
-    setIsModalLoading(false);
+    startTransition(async () => {
+      const result = await saveContent(currentIdea, modalContent);
+      if (result.error) { alert(result.error); } else if (result.data) { setSavedContentId(result.data.id); }
+      setIsModalLoading(false);
+    });
   };
   
-  const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleReiteration = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!modalContent || !iterationPrompt) return;
     setIsReiterating(true);
-    const result = await reiterateContent(modalContent, iterationPrompt);
-    if (result.error) { alert(result.error); } else if (result.data) { setModalContent(result.data); }
-    setIterationPrompt('');
-    setIsReiterating(false);
+    startTransition(async () => {
+      const result = await reiterateContent(modalContent, iterationPrompt);
+      if (result.error) { alert(result.error); } else if (result.data) { setModalContent(result.data); }
+      setIterationPrompt('');
+      setIsReiterating(false);
+    });
   };
 
   return (
@@ -86,24 +92,36 @@ export function IdeaGenerator() {
           </div>
         </form>
 
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <motion.div 
+          className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ staggerChildren: 0.1 }}
+        >
             {ideas.map((idea, index) => (
-                <Card key={index} className="bg-gray-900 border-gray-700 flex flex-col justify-between animate-fade-in">
-                    <CardHeader>
-                      <CardTitle className="text-lg text-white">{idea.title}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-gray-400 text-sm">{idea.description}</p>
-                    </CardContent>
-                    <CardFooter>
-                      <Button onClick={() => handleOutlineRequest(idea)} className="w-full bg-indigo-600 hover:bg-indigo-500">
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        Generate Script Outline
-                      </Button>
-                    </CardFooter>
-                </Card>
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                >
+                  <Card className="glass-panel border-purple-900/50 flex flex-col justify-between h-full hover:scale-[1.02] transition-transform duration-300">
+                      <CardHeader>
+                        <CardTitle className="text-lg text-white font-bold tracking-wide">{idea.title}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-gray-300 text-sm leading-relaxed">{idea.description}</p>
+                      </CardContent>
+                      <CardFooter>
+                        <Button onClick={() => handleOutlineRequest(idea)} className="w-full bg-indigo-600/80 hover:bg-indigo-500 backdrop-blur-md border border-indigo-400/30 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all">
+                          <Sparkles className="mr-2 h-4 w-4" />
+                          Generate Script Outline
+                        </Button>
+                      </CardFooter>
+                  </Card>
+                </motion.div>
             ))}
-        </div>
+        </motion.div>
 
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
             <DialogContent className="bg-[#0b0f21] border-gray-700 text-white max-w-3xl max-h-[90vh] flex flex-col">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { getSavedContent } from '@/app/(app)/dashboard/actions';
+import { getSavedContent } from '@/lib/actions';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Loader2, BookMarked } from 'lucide-react';
 import Link from 'next/link'; // Import the Link component

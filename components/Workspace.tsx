@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 // Import all the necessary server actions for the complete workspace
 import {
   reiterateContent,
@@ -27,7 +27,7 @@ import {
   savePitchEmail,
   reiteratePitchEmail,
   generateScriptOutline,
-} from "@/app/(app)/dashboard/actions";
+} from "@/lib/actions";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -163,11 +163,13 @@ export function Workspace({
   const [isSavingPitch, setIsSavingPitch] = useState(false);
   const [pitchSaveSuccess, setPitchSaveSuccess] = useState(false);
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+  const [, startTransition] = useTransition();
 
   // --- HANDLER FUNCTIONS ---
 
   // Add a new handler for the initial script generation
-  const handleScriptGeneration = async () => {
+  const handleScriptGeneration = () => {
+    startTransition(async () => {
   setIsGeneratingScript(true);
   const result = await generateScriptOutline({
     title: initialContent.source_idea_title,
@@ -176,9 +178,12 @@ export function Workspace({
     if (result.data) setEditableContent(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingScript(false);
+
+    });
   };
 
-  const handleReiteration = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleReiteration = (event: React.FormEvent<HTMLFormElement>) => {
+    startTransition(async () => {
     event.preventDefault();
     if (!editableContent || !iterationPrompt) return;
     setIsReiterating(true);
@@ -187,13 +192,19 @@ export function Workspace({
     else if (result.error) alert(result.error);
     setIterationPrompt("");
     setIsReiterating(false);
+
+    });
   };
-  const handleUpdate = async () => {
+  const handleUpdate = () => {
+    startTransition(async () => {
     setIsUpdating(true);
     await updateSavedContent(initialContent.id, editableContent);
     setIsUpdating(false);
+
+    });
   };
-  const handleThumbnailGeneration = async () => {
+  const handleThumbnailGeneration = () => {
+    startTransition(async () => {
     setIsGeneratingThumbs(true);
     const result = await generateThumbnailIdeas(
       initialContent.source_idea_title
@@ -201,6 +212,8 @@ export function Workspace({
     if (result.data) setThumbnailIdeas(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingThumbs(false);
+
+    });
   };
   const handleThumbnailReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -219,7 +232,8 @@ export function Workspace({
     setThumbIterationPrompt("");
     setIsReiteratingThumbs(false);
   };
-  const handleSaveThumbnails = async () => {
+  const handleSaveThumbnails = () => {
+    startTransition(async () => {
     if (!thumbnailIdeas || thumbnailIdeas.length === 0) return;
     setIsSavingThumbs(true);
     setThumbsSaveSuccess(false);
@@ -231,8 +245,11 @@ export function Workspace({
       setTimeout(() => setThumbsSaveSuccess(false), 2000);
     }
     setIsSavingThumbs(false);
+
+    });
   };
-  const handleShortsGeneration = async () => {
+  const handleShortsGeneration = () => {
+    startTransition(async () => {
     setIsGeneratingShorts(true);
     const result = await generateShortsScript(
       initialContent.source_idea_title,
@@ -241,6 +258,8 @@ export function Workspace({
     if (result.data) setShortsScript(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingShorts(false);
+
+    });
   };
   const handleShortsReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -257,7 +276,8 @@ export function Workspace({
     setShortsIterationPrompt("");
     setIsReiteratingShorts(false);
   };
-  const handleSaveShorts = async () => {
+  const handleSaveShorts = () => {
+    startTransition(async () => {
     if (!shortsScript) return;
     setIsSavingShorts(true);
     setShortsSaveSuccess(false);
@@ -268,8 +288,11 @@ export function Workspace({
       setTimeout(() => setShortsSaveSuccess(false), 2000);
     }
     setIsSavingShorts(false);
+
+    });
   };
-  const handleAudienceDefinition = async () => {
+  const handleAudienceDefinition = () => {
+    startTransition(async () => {
     setIsDefiningAudience(true);
     const result = await defineTargetAudience(
       initialContent.source_idea_title,
@@ -278,6 +301,8 @@ export function Workspace({
     if (result.data) setAudiencePersona(result.data);
     else if (result.error) alert(result.error);
     setIsDefiningAudience(false);
+
+    });
   };
   const handleAudienceReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -294,7 +319,8 @@ export function Workspace({
     setAudienceIterationPrompt("");
     setIsReiteratingAudience(false);
   };
-  const handleSaveAudience = async () => {
+  const handleSaveAudience = () => {
+    startTransition(async () => {
     if (!audiencePersona) return;
     setIsSavingAudience(true);
     setAudienceSaveSuccess(false);
@@ -308,8 +334,11 @@ export function Workspace({
       setTimeout(() => setAudienceSaveSuccess(false), 2000);
     }
     setIsSavingAudience(false);
+
+    });
   };
-  const handleSEOGeneration = async () => {
+  const handleSEOGeneration = () => {
+    startTransition(async () => {
     setIsGeneratingSEO(true);
     const result = await optimizeSEO(
       initialContent.source_idea_title,
@@ -318,6 +347,8 @@ export function Workspace({
     if (result.data) setSeoPack(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingSEO(false);
+
+    });
   };
   const handleSEOReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -336,7 +367,8 @@ export function Workspace({
     setSeoIterationPrompt("");
     setIsReiteratingSEO(false);
   };
-  const handleSaveSEO = async () => {
+  const handleSaveSEO = () => {
+    startTransition(async () => {
     if (!seoPack) return;
     setIsSavingSEO(true);
     setSeoSaveSuccess(false);
@@ -347,8 +379,11 @@ export function Workspace({
       setTimeout(() => setSeoSaveSuccess(false), 2000);
     }
     setIsSavingSEO(false);
+
+    });
   };
-  const handleRepurposeGeneration = async () => {
+  const handleRepurposeGeneration = () => {
+    startTransition(async () => {
     setIsGeneratingRepurposed(true);
     const result = await repurposeForText(
       initialContent.source_idea_title,
@@ -357,6 +392,8 @@ export function Workspace({
     if (result.data) setRepurposedContent(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingRepurposed(false);
+
+    });
   };
   const handleRepurposeReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -374,7 +411,8 @@ export function Workspace({
     setRepurposeIterationPrompt("");
     setIsReiteratingRepurposed(false);
   };
-  const handleSaveRepurposed = async () => {
+  const handleSaveRepurposed = () => {
+    startTransition(async () => {
     if (!repurposedContent) return;
     setIsSavingRepurposed(true);
     setRepurposeSaveSuccess(false);
@@ -388,8 +426,11 @@ export function Workspace({
       setTimeout(() => setRepurposeSaveSuccess(false), 2000);
     }
     setIsSavingRepurposed(false);
+
+    });
   };
-  const handleSocialPostsGeneration = async () => {
+  const handleSocialPostsGeneration = () => {
+    startTransition(async () => {
     setIsGeneratingSocial(true);
     const result = await draftSocialPosts(
       initialContent.source_idea_title,
@@ -398,6 +439,8 @@ export function Workspace({
     if (result.data) setSocialPosts(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingSocial(false);
+
+    });
   };
   const handleSocialPostsReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -415,7 +458,8 @@ export function Workspace({
     setSocialIterationPrompt("");
     setIsReiteratingSocial(false);
   };
-  const handleSaveSocialPosts = async () => {
+  const handleSaveSocialPosts = () => {
+    startTransition(async () => {
     if (!socialPosts) return;
     setIsSavingSocial(true);
     setSocialSaveSuccess(false);
@@ -426,8 +470,11 @@ export function Workspace({
       setTimeout(() => setSocialSaveSuccess(false), 2000);
     }
     setIsSavingSocial(false);
+
+    });
   };
-  const handlePitchGeneration = async () => {
+  const handlePitchGeneration = () => {
+    startTransition(async () => {
     setIsGeneratingPitch(true);
     const result = await draftPitchEmail(
       initialContent.source_idea_title,
@@ -436,6 +483,8 @@ export function Workspace({
     if (result.data) setPitchEmail(result.data);
     else if (result.error) alert(result.error);
     setIsGeneratingPitch(false);
+
+    });
   };
   const handlePitchReiteration = async (
     event: React.FormEvent<HTMLFormElement>
@@ -449,7 +498,8 @@ export function Workspace({
     setPitchIterationPrompt("");
     setIsReiteratingPitch(false);
   };
-  const handleSavePitch = async () => {
+  const handleSavePitch = () => {
+    startTransition(async () => {
     if (!pitchEmail) return;
     setIsSavingPitch(true);
     setPitchSaveSuccess(false);
@@ -460,6 +510,8 @@ export function Workspace({
       setTimeout(() => setPitchSaveSuccess(false), 2000);
     }
     setIsSavingPitch(false);
+
+    });
   };
 
   return (
