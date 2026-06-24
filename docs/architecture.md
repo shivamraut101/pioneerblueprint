@@ -196,6 +196,17 @@ Rewire the surviving generators (Idea/Slate/Workspace) to read `founder_model` a
 write `content_pieces` tied to `goal_id` + `funnel_objective` + `bar`. Point
 `/my-content` at `content_pieces`. Bake in the "founders or applause?" test.
 
+_Phase 2 status (in progress)._ Shared plumbing landed: `promptContext.ts` gained
+`toProfileContext` / `buildFounderPromptContext` / `nearestActiveGoalId` (the i18n
+wedge `buildLanguageInstructions` untouched), and `model.ts`'s `logContentPiece` now
+carries `results`/`metadata`. **First slice DONE** — `/content-lab` idea generation
+reads `getFounderModel()` (not the dead `profiles`) and each idea is tagged `bar` +
+`funnel_objective` + nearest-active-goal `goal_id` (the founders-or-applause test);
+`createContentFromIdea` now writes a `content_pieces` row via `logContentPiece` instead
+of the dead `generated_content`, and the Lab redirects to `/founder`. Remaining: repoint
+`/my-content` reads → Slate→barbell rewire → delete the orphaned `IdeaGenerator` →
+`Workspace` monolith (17 throw sites) last → split `database.ts` + cleanup.
+
 **Phase 3 — Close the brain loop.**
 Scheduled Claude Code weekly pass (MCP) reading the model, writing `strategist_moves`;
 content results (`qualified_reach`) flow back into the model and the scoreboard.

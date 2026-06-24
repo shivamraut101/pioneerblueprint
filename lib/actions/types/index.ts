@@ -2,6 +2,12 @@ export type Idea = {
   title: string;
   description: string;
   category?: 'E' | 'C' | 'G';
+  // Phase 2: every idea carries its funnel framing so generation -> save can
+  // tie the content_piece to a goal + funnel_objective + barbell bar.
+  bar?: 'top' | 'bottom';
+  funnel_objective?: string;
+  goal_id?: string;
+  pillar?: string;
 };
 
 export type Slate = {

@@ -3,13 +3,11 @@
 import { useState, useTransition } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation'; // Import useRouter for redirection
-import { generateContentIdeas, createContentFromIdea } from '@/lib/actions';
+import { generateContentIdeas, createContentFromIdea, type Idea } from '@/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Sparkles, PlusCircle } from 'lucide-react';
-
-type Idea = { title: string; description: string; };
 
 export function IdeaGeneratorLab() {
   const [topic, setTopic] = useState('');
@@ -37,8 +35,9 @@ export function IdeaGeneratorLab() {
       if (result.error) {
         alert(result.error);
       } else if (result.data) {
-        // On success, automatically navigate the user to the new project's workspace!
-        router.push(`/my-content/${result.data.newContentId}`);
+        // Phase 2: the new content_pieces row is visible on /founder (the live
+        // surface). The /my-content workspace is repointed in a later step.
+        router.push('/founder');
       }
     });
   };
@@ -74,6 +73,18 @@ export function IdeaGeneratorLab() {
               className="p-5 rounded-xl bg-white/5 backdrop-blur-sm border border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-white/10 transition-colors"
             >
               <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  {idea.bar && (
+                    <span className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full border ${idea.bar === 'bottom' ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10' : 'border-sky-500/40 text-sky-300 bg-sky-500/10'}`}>
+                      {idea.bar === 'bottom' ? 'Bottom · convert' : 'Top · reach'}
+                    </span>
+                  )}
+                  {idea.funnel_objective && (
+                    <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full border border-purple-500/40 text-purple-200 bg-purple-500/10">
+                      {idea.funnel_objective}
+                    </span>
+                  )}
+                </div>
                 <h4 className="font-semibold text-white text-lg">{idea.title}</h4>
                 <p className="text-sm text-gray-300 mt-1">{idea.description}</p>
               </div>

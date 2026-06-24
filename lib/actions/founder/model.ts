@@ -285,6 +285,8 @@ export async function logContentPiece(
         | "url"
         | "qualified_reach"
         | "raw_reach"
+        | "results"
+        | "metadata"
       >
     >
 ): Promise<Result<ContentPiece>> {

@@ -2,7 +2,8 @@
 
 import { safeParseJSON } from "@/lib/utils/jsonParser";
 
-import { buildLanguageInstructions } from "@/lib/promptContext";
+import { buildLanguageInstructions, nearestActiveGoalId } from "@/lib/promptContext";
+import { getFounderModel, logContentPiece } from "@/lib/actions/founder/model";
 import { createClient } from "@/lib/supabase/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { revalidatePath } from "next/cache";
@@ -919,35 +920,37 @@ export async function reiterateThumbnailIdeas(
   }
 }
 /**
- * Creates a new project in the generated_content table from an idea.
+ * Creates a content_pieces row from an idea, tied to its funnel objective.
+ * Phase 2: writes the You-model's funnel ledger, not the dead generated_content.
  */
 export async function createContentFromIdea(
-  idea: { title: string; description: string; }
+  idea: Idea
 ): Promise<{ data?: { newContentId: string }; error?: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
+  let goalId = idea.goal_id ?? null;
+  if (!goalId) {
+    const { data: model } = await getFounderModel();
+    goalId = model ? nearestActiveGoalId(model.goals) : null;
+  }
 
-  // THE CHANGE: We now insert an empty string for the content.
-  // The description is still valuable context but shouldn't be the script itself.
-  const { data, error } = await supabase
-    .from('generated_content')
-    .insert({
-      user_id: user.id,
-      source_idea_title: idea.title,
-      source_idea_description: idea.description,
-      content: '', // <-- Set initial content to empty
-    })
-    .select('id')
-    .single();
+  const { data, error } = await logContentPiece({
+    title: idea.title,
+    status: "idea",
+    bar: idea.bar ?? null,
+    funnel_objective: idea.funnel_objective ?? null,
+    pillar: idea.pillar ?? null,
+    goal_id: goalId,
+    metadata: idea.description
+      ? { description: idea.description, source: "content-lab" }
+      : { source: "content-lab" },
+  });
 
-  if (error) {
-    console.error("Error creating content from idea:", error);
-    return { error: "Could not create a new project from this idea." };
+  if (error || !data) {
+    return { error: error || "Could not create a content piece from this idea." };
   }
 
   revalidatePath('/my-content');
-  
+  revalidatePath('/founder');
+
   return { data: { newContentId: data.id } };
 }
 

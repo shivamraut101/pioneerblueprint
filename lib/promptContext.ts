@@ -1,3 +1,10 @@
+import type {
+  FounderCore,
+  Goal,
+  ContentProfile,
+  LanguagePrefs,
+} from "@/lib/actions/founder/types";
+
 export interface ProfileContext {
   content_languages?: string | string[];
   dialect?: string;
@@ -61,3 +68,69 @@ export function buildLanguageInstructions(profile: ProfileContext) {
     instructions += `\n\n**Example (write like this):**\n${example}`;
     return instructions;
   }
+
+// --- Founder OS prompt context (Phase 2) -----------------------------------
+// Bridges the rich founder_model into the existing generators. The language
+// layer (buildLanguageInstructions) stays byte-for-byte the same — we just feed
+// it an adapter built from the model, preserving the Hindi/Hinglish/dialect wedge.
+
+const HORIZON_RANK: Record<Goal["horizon"], number> = {
+  quarter: 0,
+  year: 1,
+  "3_year": 2,
+  decade: 3,
+};
+
+// Map the founder's core (language prefs + tone) onto the flat ProfileContext
+// shape buildLanguageInstructions already understands — zero edits to the wedge.
+export function toProfileContext(core: FounderCore | null): ProfileContext {
+  const cp: ContentProfile = core?.context?.content_profile ?? {};
+  const prefs: LanguagePrefs = core?.context?.prefs ?? {};
+  return {
+    content_languages: prefs.content_languages ?? undefined,
+    dialect: prefs.dialect ?? undefined,
+    region: prefs.region ?? undefined,
+    tone_of_voice: cp.tone ?? undefined,
+  };
+}
+
+// The nearest active goal (quarter -> decade). Content is the funnel, so a new
+// piece binds to the closest active goal unless the founder picks another.
+export function nearestActiveGoalId(goals: Goal[]): string | null {
+  const active = goals
+    .filter((g) => g.status === "active")
+    .sort((a, b) => HORIZON_RANK[a.horizon] - HORIZON_RANK[b.horizon]);
+  return active[0]?.id ?? null;
+}
+
+// The system-prompt block that grounds generation in WHO this founder is and
+// forces the "founders or applause?" test. Prepended to every generator prompt.
+export function buildFounderPromptContext(
+  core: FounderCore | null,
+  goals: Goal[] = []
+): string {
+  if (!core) return "";
+  const cp: ContentProfile = core.context?.content_profile ?? {};
+  const ladder = goals
+    .filter((g) => g.status === "active")
+    .sort((a, b) => HORIZON_RANK[a.horizon] - HORIZON_RANK[b.horizon])
+    .map((g) => `  - [${g.horizon}] ${g.title}`)
+    .join("\n");
+  const northStar = core.north_star_metric || "Qualified Reach";
+
+  return `**WHO THIS FOUNDER IS — content must serve THIS person's funnel, not generic virality:**
+- Core capability: ${core.core_capability || "—"}
+- Positioning (the "only"): ${core.positioning || "—"}
+- Vision: ${core.vision || "—"}
+- Current focus: ${core.current_focus || "—"}
+- North-star metric: ${northStar}${cp.niche ? `\n- Niche: ${cp.niche}` : ""}${cp.audience ? `\n- Audience: ${cp.audience}` : ""}${Array.isArray(cp.pillars) && cp.pillars.length ? `\n- Content pillars: ${cp.pillars.join(", ")}` : ""}
+
+**THE GOAL LADDER — every piece must ladder to one of these:**
+${ladder || "  - (no active goals yet)"}
+
+**THE "FOUNDERS OR APPLAUSE?" TEST (non-negotiable):**
+Content is the funnel, not the product. Every idea must move the audience toward the north-star metric (${northStar}) — pull in the right people and convert creators into founders. Reject pure-applause ideas (vanity virality that wins views but no qualified reach). Classify each idea's "bar":
+- "top": broad-reach / awareness (acceptable applause ONLY if it still ladders to the goal)
+- "bottom": high-intent / conversion that deepens trust and pulls qualified founders toward the offer/newsletter
+And give a short "funnel_objective" (e.g. "awareness", "credibility", "newsletter conversion").`;
+}
