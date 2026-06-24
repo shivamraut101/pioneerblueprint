@@ -10,10 +10,11 @@ export type Idea = {
   pillar?: string;
 };
 
-export type Slate = {
-  evergreen: Idea[];
-  growth: Idea[];
-  controversial: Idea[];
+// Phase 2: the content barbell — broad-reach (top) paired with high-conversion
+// (bottom) ideas. Replaces the old Evergreen/Controversial/Growth slate.
+export type BarbellSlate = {
+  top: Idea[];
+  bottom: Idea[];
 };
 
 export type ThumbnailIdea = {

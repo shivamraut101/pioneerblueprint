@@ -13,10 +13,9 @@ import {
   logContentPiece,
   updateContentPieceResults,
 } from "@/lib/actions/founder/model";
-import { createClient } from "@/lib/supabase/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { revalidatePath } from "next/cache";
-import { Idea, ThumbnailIdea, SEOPack, RepurposedContent, SocialPosts, Slate } from "../types";
+import { Idea, ThumbnailIdea, SEOPack, RepurposedContent, SocialPosts, BarbellSlate } from "../types";
 
 // Internal: the founder core + goals used to ground generator prompts.
 async function founderForPrompt() {
@@ -618,40 +617,35 @@ export async function createContentFromIdea(
   return { data: { newContentId: data.id } };
 }
 
-export async function generateECGContentSlate(
+export async function generateContentSlate(
   topic: string
-): Promise<{ data?: Slate; error?: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in." }; }
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!profile) { return { error: "Your profile could not be found." }; }
+): Promise<{ data?: BarbellSlate; error?: string }> {
+  const { core, goals } = await founderForPrompt();
+  if (!core) {
+    return { error: "Set up your founder profile first (finish onboarding)." };
+  }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   try {
-    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json" } });
+    const model = genAI.getGenerativeModel({
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
+    });
 
-    const prompt = `
-      **SYSTEM INSTRUCTION:**
-      You are a world-class content strategist and brand builder for YouTube creators, specializing in the ECG (Evergreen, Controversial, Growth) framework.
-      The creator's detailed channel profile is:
-      - Niche: ${profile.inferred_niche}
-      - Core Content Pillars: ${profile.content_pillars.join(', ')}
-      - Tone of Voice: ${profile.tone_of_voice}
-      - Target Audience: ${profile.inferred_audience}
-      **LANGUAGE AND STYLE INSTRUCTIONS:**
-  ${buildLanguageInstructions(profile)}
+    const prompt = `${buildFounderPromptContext(core, goals)}
 
-      **TASK:**
-      Based on the creator's profile and the core topic "${topic}", generate a diversified 10-idea content slate. You MUST use the ECG Framework. The mix should be approximately 5 Evergreen ideas, 2 Growth ideas, and 3 Controversial ideas.
+**LANGUAGE AND STYLE INSTRUCTIONS:**
+${buildLanguageInstructions(toProfileContext(core))}
 
-      - **For Evergreen ideas:** Focus on timeless questions, tutorials, guides, or foundational concepts in the creator's niche.
-      - **For Growth ideas:** Focus on hyper-specific, adjacent problems that the creator's core audience is facing.
-      - **For Controversial ideas:** You MUST use your search tool to find a RECENT and VIRAL news story, event, or public discussion relevant to the creator's niche (especially in India), and connect the topic to it. This is "Trend Latching."
+**TASK:**
+Around the core topic "${topic}", generate a 10-idea CONTENT BARBELL for this founder: exactly 5 "top" ideas and 5 "bottom" ideas. The barbell pairs broad reach with deep conversion and deliberately avoids the mushy middle.
 
-      Your response MUST be a valid JSON object with ONLY the following keys: "evergreen", "growth", and "controversial".
-      Each key must contain an array of idea objects. Each idea object must have ONLY the keys: "title" (string), "description" (string), and "category" (a single letter: 'E', 'C', or 'G').
-    `;
+- "top" (broad reach / awareness): high-ceiling ideas that pull in the right new audience. Acceptable applause ONLY if it still ladders to the funnel goal above.
+- "bottom" (high intent / conversion): ideas that deepen trust and move qualified people toward the north-star (newsletter / becoming a founder).
+
+Apply the "founders or applause?" test: REJECT pure-vanity ideas that win views but no qualified reach.
+
+Your response MUST be a valid JSON object with ONLY the keys "top" and "bottom". Each is an array of exactly 5 idea objects. Each idea object MUST have ONLY: "title" (string), "description" (string, one or two sentences), "bar" (exactly "top" for the top array and "bottom" for the bottom array), "funnel_objective" (short string, e.g. "awareness" / "credibility" / "newsletter conversion").`;
 
     let result;
     let lastError: Error | unknown;
@@ -661,100 +655,93 @@ export async function generateECGContentSlate(
       try {
         result = await model.generateContent({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          // tools: [{
-          //     "googleSearchRetrieval": {},
-          // }],
         });
         break; // Success, exit the loop
       } catch (error) {
         lastError = error;
         console.error(`Attempt ${attempt} failed:`, error);
-
-        // If this was the last attempt, we don't need to wait
         if (attempt < MAX_RETRIES) {
-          // Wait a moment before retrying (exponential backoff)
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+          await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
         }
       }
     }
 
     if (!result) {
-      throw new Error(`Failed to generate ECG slate after ${MAX_RETRIES} attempts: ${lastError instanceof Error ? lastError.message : "Unknown error"}`);
+      throw new Error(
+        `Failed to generate slate after ${MAX_RETRIES} attempts: ${
+          lastError instanceof Error ? lastError.message : "Unknown error"
+        }`
+      );
     }
 
-    const slate: Slate = safeParseJSON(result.response.text()) as any;
-    return { data: slate };
+    const parsed = safeParseJSON(result.response.text()) as Partial<BarbellSlate> | null;
+    if (!parsed || !Array.isArray(parsed.top) || !Array.isArray(parsed.bottom)) {
+      return { error: "The AI returned an unexpected format. Please try again." };
+    }
+
+    const goalId = nearestActiveGoalId(goals);
+    const normalize = (ideas: Idea[], bar: "top" | "bottom"): Idea[] =>
+      ideas.map((i) => ({
+        title: i.title,
+        description: i.description,
+        bar,
+        funnel_objective: i.funnel_objective,
+        goal_id: goalId ?? undefined,
+      }));
+
+    return {
+      data: {
+        top: normalize(parsed.top, "top"),
+        bottom: normalize(parsed.bottom, "bottom"),
+      },
+    };
   } catch (error) {
-    console.error("Error generating ECG slate:", error);
-    return { error: "Failed to generate the strategic slate." };
+    console.error("[generateContentSlate]", error);
+    return { error: "Failed to generate the content slate." };
   }
 }
 
-export async function saveStrategicSlate(
+// Fan a whole barbell slate into content_pieces (status 'idea'). The /my-content
+// library is the single ledger — there is no separate strategic_slates store.
+export async function saveContentSlate(
   topic: string,
-  slateData: Slate
-): Promise<{ data?: { id: string }; error?: string }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
-
-  const { data, error } = await supabase
-    .from('strategic_slates')
-    .insert({
-      user_id: user.id,
-      topic: topic,
-      slate_data: slateData,
-    })
-    .select('id')
-    .single();
-
-  if (error) {
-    console.error("Error saving strategic slate:", error);
-    return { error: "Could not save your strategic slate." };
+  slate: BarbellSlate
+): Promise<{ data?: { count: number }; error?: string }> {
+  const ideas = [...slate.top, ...slate.bottom];
+  if (ideas.length === 0) {
+    return { error: "Nothing to save." };
   }
 
-  // We can revalidate a future "My Slates" page here if needed
-  // revalidatePath('/my-slates');
-
-  return { data: { id: data.id } };
-}
-
-export async function getSavedSlates() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
-
-  const { data, error } = await supabase
-    .from('strategic_slates')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error("Error fetching strategic slates:", error);
-    return { error: "Could not fetch your saved slates." };
+  let fallbackGoalId: string | null = null;
+  if (ideas.some((i) => !i.goal_id)) {
+    const { goals } = await founderForPrompt();
+    fallbackGoalId = nearestActiveGoalId(goals);
   }
 
-  return { data };
-}
-
-export async function deleteStrategicSlate(slateId: string) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "User not authenticated." }; }
-
-  // This query will only succeed if the slateId matches AND it belongs to the logged-in user.
-  const { error } = await supabase
-    .from('strategic_slates')
-    .delete()
-    .eq('id', slateId)
-    .eq('user_id', user.id); // Security check
-
-  if (error) {
-    console.error("Error deleting strategic slate:", error);
-    return { error: "Could not delete your strategic slate." };
+  let count = 0;
+  let lastError: string | undefined;
+  for (const idea of ideas) {
+    const { error } = await logContentPiece({
+      title: idea.title,
+      status: "idea",
+      bar: idea.bar ?? null,
+      funnel_objective: idea.funnel_objective ?? null,
+      goal_id: idea.goal_id ?? fallbackGoalId,
+      metadata: {
+        description: idea.description,
+        source: "slate",
+        slate_topic: topic,
+      },
+    });
+    if (error) lastError = error;
+    else count += 1;
   }
 
-  revalidatePath('/ecg-strategy'); // Tell Next.js to refresh the data on this page
-  return { success: true };
+  if (count === 0) {
+    return { error: lastError || "Could not save the slate." };
+  }
+
+  revalidatePath("/my-content");
+  revalidatePath("/founder");
+  return { data: { count } };
 }
