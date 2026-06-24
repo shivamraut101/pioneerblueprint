@@ -19,6 +19,7 @@ import type {
   ContentPiece,
   StrategistMove,
   MoveStatus,
+  Json,
 } from "./types";
 
 type Result<T> = { data?: T; error?: string };
@@ -354,4 +355,148 @@ export async function setMoveStatus(
   revalidatePath("/dashboard");
   revalidatePath("/founder");
   return { data: data as StrategistMove };
+}
+
+// ---------------------------------------------------------------------------
+// content_pieces read/write helpers (Phase 2). The funnel ledger: each piece is
+// tied to a goal + funnel_objective + bar; its generated artifacts (script,
+// shorts, seo, social, pitch, thumbnails, persona) live in the `results` jsonb.
+// ---------------------------------------------------------------------------
+
+// READ: all content pieces for the library list.
+export async function getContentPieces(): Promise<Result<ContentPiece[]>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data, error } = await supabase
+    .from("content_pieces")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("[getContentPieces]", error);
+    return { error: "Could not load your content." };
+  }
+  return { data: (data as ContentPiece[]) ?? [] };
+}
+
+// READ: a single content piece (id + user scoped). Null if not found.
+export async function getContentPiece(
+  id: string
+): Promise<Result<ContentPiece | null>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data, error } = await supabase
+    .from("content_pieces")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[getContentPiece]", error);
+    return { error: "Could not load this content piece." };
+  }
+  return { data: (data as ContentPiece) ?? null };
+}
+
+// WRITE: merge a patch into content_pieces.results (read-modify-write) so each
+// generator tab saves its artifact without clobbering the others.
+export async function updateContentPieceResults(
+  id: string,
+  patch: Json
+): Promise<Result<ContentPiece>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data: existing, error: readError } = await supabase
+    .from("content_pieces")
+    .select("results")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (readError) {
+    console.error("[updateContentPieceResults:read]", readError);
+    return { error: "Could not load this content piece." };
+  }
+
+  const results: Json = { ...((existing?.results as Json) ?? {}), ...patch };
+
+  const { data, error } = await supabase
+    .from("content_pieces")
+    .update({ results })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[updateContentPieceResults]", error);
+    return { error: "Could not save your changes." };
+  }
+  revalidatePath("/founder");
+  revalidatePath(`/my-content/${id}`);
+  return { data: data as ContentPiece };
+}
+
+// WRITE: patch top-level funnel columns (status, bar, funnel_objective, goal,
+// platform, url, reach) — the workspace header + scoreboard.
+export async function updateContentPiece(
+  id: string,
+  patch: Partial<
+    Pick<
+      ContentPiece,
+      | "title"
+      | "platform"
+      | "pillar"
+      | "bar"
+      | "funnel_objective"
+      | "goal_id"
+      | "status"
+      | "url"
+      | "qualified_reach"
+      | "raw_reach"
+    >
+  >
+): Promise<Result<ContentPiece>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data, error } = await supabase
+    .from("content_pieces")
+    .update(patch)
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[updateContentPiece]", error);
+    return { error: "Could not update this content piece." };
+  }
+  revalidatePath("/founder");
+  revalidatePath(`/my-content/${id}`);
+  return { data: data as ContentPiece };
+}
+
+// WRITE: delete a content piece.
+export async function deleteContentPiece(id: string): Promise<Result<true>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { error } = await supabase
+    .from("content_pieces")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    console.error("[deleteContentPiece]", error);
+    return { error: "Could not delete this content piece." };
+  }
+  revalidatePath("/founder");
+  revalidatePath("/my-content");
+  return { data: true };
 }

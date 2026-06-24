@@ -38,3 +38,16 @@ export type SocialPosts = {
   linkedin_post: string;
   twitter_post: string;
 };
+
+// Phase 2: a content_piece's generated artifacts all live in its `results` jsonb
+// (no more dead generated_content columns). Each Workspace tab reads/writes one key.
+export type ContentResults = {
+  script?: string;
+  shorts_script?: string;
+  audience_persona?: string;
+  seo_pack?: SEOPack;
+  repurposed_content?: RepurposedContent;
+  social_posts?: SocialPosts;
+  pitch_email?: string;
+  thumbnail_ideas?: ThumbnailIdea[];
+};

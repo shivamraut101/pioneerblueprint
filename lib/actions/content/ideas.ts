@@ -9,7 +9,6 @@ import {
   nearestActiveGoalId,
 } from "@/lib/promptContext";
 import { getFounderModel } from "@/lib/actions/founder/model";
-import { createClient } from "@/lib/supabase/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { Idea } from "../types";
 
@@ -81,46 +80,31 @@ Your response MUST be a valid JSON array of objects. Each object MUST have ONLY 
 export async function generateScriptOutline(
   idea: Idea
 ): Promise<{ data?: string; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { error: "You must be logged in to generate outlines." };
+  const { data: model } = await getFounderModel();
+  const core = model?.core;
+  if (!core) {
+    return { error: "Set up your founder profile first (finish onboarding)." };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
-  if (!profile) {
-    return { error: "Your profile could not be found." };
-  }
-
-  console.log(`[Server Action] Generating script outline for: "${idea.title}"`);
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-
   try {
-    const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
-    const prompt = `
-      **SYSTEM INSTRUCTION:**
-      You are an expert YouTube scriptwriter...
-      **TASK:**
-      ...generate a structured script outline for a 5-7 minute video...
-      - Title: "${idea.title}"
-      - Description: "${idea.description}"
-      **LANGUAGE AND STYLE INSTRUCTIONS:**
-  ${buildLanguageInstructions(profile)}
-      Format the output using Markdown.
-    `; // Abridged for brevity in thought process, full in code
-    const result = await model.generateContent(prompt);
+    const aiModel = genAI.getGenerativeModel({
+      model: process.env.AI_MODEL || "gemini-2.5-flash",
+    });
+    const prompt = `${buildFounderPromptContext(core, model.goals)}
+
+**LANGUAGE AND STYLE INSTRUCTIONS:**
+${buildLanguageInstructions(toProfileContext(core))}
+
+**TASK:**
+You are an expert YouTube scriptwriter. Generate a structured script outline for a 5-7 minute video that ladders to the funnel goal above.
+- Title: "${idea.title}"
+- Description: "${idea.description}"
+Format the output using Markdown.`;
+    const result = await aiModel.generateContent(prompt);
     return { data: result.response.text() };
   } catch (error) {
-    console.error(
-      "[Server Action] An error occurred during outline generation:",
-      error
-    );
+    console.error("[generateScriptOutline]", error);
     return { error: "Failed to generate the script outline." };
   }
 }
@@ -129,43 +113,35 @@ export async function reiterateContent(
   currentContent: string,
   advisePrompt: string
 ): Promise<{ data?: string; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { error: "You must be logged in." };
-  }
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
-  if (!profile) {
-    return { error: "Your profile could not be found." };
+  const { data: model } = await getFounderModel();
+  const core = model?.core;
+  if (!core) {
+    return { error: "Set up your founder profile first (finish onboarding)." };
   }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-  const model = genAI.getGenerativeModel({ model: process.env.AI_MODEL || "gemini-2.5-flash" });
+  const aiModel = genAI.getGenerativeModel({
+    model: process.env.AI_MODEL || "gemini-2.5-flash",
+  });
 
   try {
-    const prompt = `
-      **SYSTEM INSTRUCTION:**
-      You are an expert YouTube script editor...
-      **EXISTING SCRIPT OUTLINE:**
-      ---
-      ${currentContent}
-      **LANGUAGE AND STYLE INSTRUCTIONS:**
-  ${buildLanguageInstructions(profile)}
-      ---
-      **TASK:**
-      Refine the script outline above based on the creator's following instruction: "${advisePrompt}".
-      Rewrite the entire script outline, incorporating the feedback...
-    `; // Abridged
-    const result = await model.generateContent(prompt);
+    const prompt = `You are an expert YouTube script editor.
+
+**LANGUAGE AND STYLE INSTRUCTIONS:**
+${buildLanguageInstructions(toProfileContext(core))}
+
+**EXISTING SCRIPT OUTLINE:**
+---
+${currentContent}
+---
+
+**TASK:**
+Refine the script outline above based on the founder's instruction: "${advisePrompt}".
+Rewrite the entire script outline, incorporating the feedback. Output the complete outline in Markdown.`;
+    const result = await aiModel.generateContent(prompt);
     return { data: result.response.text() };
   } catch (error) {
-    console.error("Error reiterating content:", error);
+    console.error("[reiterateContent]", error);
     return { error: "Failed to reiterate the content." };
   }
 }
