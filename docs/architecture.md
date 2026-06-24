@@ -196,16 +196,31 @@ Rewire the surviving generators (Idea/Slate/Workspace) to read `founder_model` a
 write `content_pieces` tied to `goal_id` + `funnel_objective` + `bar`. Point
 `/my-content` at `content_pieces`. Bake in the "founders or applause?" test.
 
-_Phase 2 status (in progress)._ Shared plumbing landed: `promptContext.ts` gained
-`toProfileContext` / `buildFounderPromptContext` / `nearestActiveGoalId` (the i18n
-wedge `buildLanguageInstructions` untouched), and `model.ts`'s `logContentPiece` now
-carries `results`/`metadata`. **First slice DONE** — `/content-lab` idea generation
-reads `getFounderModel()` (not the dead `profiles`) and each idea is tagged `bar` +
-`funnel_objective` + nearest-active-goal `goal_id` (the founders-or-applause test);
-`createContentFromIdea` now writes a `content_pieces` row via `logContentPiece` instead
-of the dead `generated_content`, and the Lab redirects to `/founder`. Remaining: repoint
-`/my-content` reads → Slate→barbell rewire → delete the orphaned `IdeaGenerator` →
-`Workspace` monolith (17 throw sites) last → split `database.ts` + cleanup.
+**Phase 2 status: DONE (2026-06-24).** Every surviving generator reads the You-model
+and writes `content_pieces`; **no live code path touches the dead
+`profiles`/`generated_content`/`strategic_slates` tables** (verified by a full sweep —
+only comments/docs mention them). Shipped in four slices:
+1. `/content-lab` idea generation → `content_pieces`: reads `getFounderModel()`, each
+   idea tagged `bar` + `funnel_objective` and bound to the nearest active goal, the
+   founders-or-applause test baked into the prompt; `createContentFromIdea` writes via
+   `logContentPiece`.
+2. `/my-content` list on `content_pieces`; the Idea/Workspace script actions on
+   `founder_model`; the orphaned `IdeaGenerator` deleted.
+3. The `Workspace` monolith + `/my-content/[contentId]` detail on `content_pieces`,
+   with all 8 artifacts in the `results` jsonb (`ContentResults`) and the applause tabs
+   (thumbnails/SEO/social/pitch) gated by `bar` (hidden for bottom-of-funnel pieces).
+4. The ECG slate → a `BarbellSlate` (top/bottom); `saveContentSlate` fans ideas into
+   the library; the dead `strategic_slates` "Saved Slates" grid removed; `/ecg-strategy`
+   route kept with barbell framing.
+
+Shared plumbing: `promptContext.toProfileContext` / `buildFounderPromptContext` /
+`nearestActiveGoalId` (the i18n wedge `buildLanguageInstructions` untouched);
+`model.ts` content_pieces helpers (`getContentPieces` / `getContentPiece` /
+`updateContentPieceResults` / `updateContentPiece` / `deleteContentPiece`);
+`logContentPiece` carries `results`/`metadata`. `tsc` + ESLint clean throughout.
+**Not yet exercised end-to-end in a running app.** Deferred niceties: split the
+~900-line `database.ts` by area; clear stale dev-script string refs
+(`scripts/extract.ts`, `lib/actions/inventory.txt`).
 
 **Phase 3 — Close the brain loop.**
 Scheduled Claude Code weekly pass (MCP) reading the model, writing `strategist_moves`;
