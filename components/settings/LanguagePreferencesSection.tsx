@@ -1,31 +1,20 @@
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { getFounderCore } from "@/lib/actions/founder/model";
 import LanguagePreference from "../onboarding/LanguagePreference";
 
-// Server Component for Language Preferences in Settings
+// Language Preferences for the Settings page (Server Component).
+// Reads prefs out of the Founder OS "You" model (context.prefs).
 export default async function LanguagePreferencesSection() {
-  // Create a Supabase client for server-side auth
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // If not logged in, redirect to login
-  if (!user) {
-    redirect('/login');
+  const { data: core, error } = await getFounderCore();
+  if (error) {
+    redirect("/login");
+  }
+  if (!core) {
+    redirect("/onboarding");
   }
 
-  // Fetch the user's current profile to pass to the form
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  const prefs = core.context?.prefs ?? {};
 
-  // If no profile, redirect to onboarding
-  if (!profile) {
-    redirect('/onboarding');
-  }
-
-  // Render the interactive client form with profile data
   return (
     <div className="animate-fade-in">
       <header className="mb-8">
@@ -35,14 +24,13 @@ export default async function LanguagePreferencesSection() {
         </p>
       </header>
       <main>
-      <LanguagePreference
-    initialRegion={profile.region}
-    initialContentLanguages={profile.content_languages}
-    initialDialect={profile.dialect}
-    initialAppLanguage={profile.app_language}
-    submitLabel="Save Preferences"
-    // Optionally pass onSubmit, loading, error handlers
-/>
+        <LanguagePreference
+          initialRegion={prefs.region ?? undefined}
+          initialContentLanguages={prefs.content_languages ?? undefined}
+          initialDialect={prefs.dialect ?? undefined}
+          initialAppLanguage={prefs.app_language ?? undefined}
+          submitLabel="Save Preferences"
+        />
       </main>
     </div>
   );

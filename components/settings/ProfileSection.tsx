@@ -1,31 +1,28 @@
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { getFounderCore } from "@/lib/actions/founder/model";
 import { SettingsForm } from "@/components/settings/SettingsForm";
 
-// Profile Section for the modular Settings page (Server Component)
+// Profile Section for the modular Settings page (Server Component).
+// Reads the content profile out of the Founder OS "You" model.
 export default async function ProfileSection() {
-  // Create a Supabase client for server-side auth
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // If not logged in, redirect to login
-  if (!user) {
-    redirect('/login');
+  const { data: core, error } = await getFounderCore();
+  if (error) {
+    redirect("/login");
+  }
+  if (!core) {
+    // No model row yet → send them through onboarding to create one.
+    redirect("/onboarding");
   }
 
-  // Fetch the user's current profile to pass to the form
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  const cp = core.context?.content_profile ?? {};
+  const profile = {
+    username: cp.username ?? null,
+    inferred_niche: cp.niche ?? null,
+    inferred_audience: cp.audience ?? null,
+    content_pillars: cp.pillars ?? null,
+    tone_of_voice: cp.tone ?? null,
+  };
 
-  // If no profile, redirect to onboarding
-  if (!profile) {
-    redirect('/onboarding');
-  }
-
-  // Render the settings form with profile data
   return (
     <div className="animate-fade-in">
       <header className="mb-8">
@@ -35,9 +32,7 @@ export default async function ProfileSection() {
         </p>
       </header>
       <main>
-        {/* Pass the server-fetched profile to the interactive client component */}
         <SettingsForm profile={profile} />
-        {/* Add Account Management (change password, etc.) below if needed */}
       </main>
     </div>
   );

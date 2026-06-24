@@ -1,7 +1,7 @@
 "use server";
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { createClient } from "@/lib/supabase/server";
+import { saveContentProfile } from "@/lib/actions/founder/model";
 import { redirect } from "next/navigation";
 import puppeteer from 'puppeteer-core';
 import chromium from '@sparticuz/chromium';
@@ -246,22 +246,6 @@ export async function analyzeChannel(
   const channelName = baseUrl.split('/').pop() || 'Unknown Channel';
   
   try {
-    // Check cache
-    const supabase = await createClient();
-    const { data: cachedProfile } = await supabase.from('profiles').select().eq('username', channelName).single();
-    if (cachedProfile) {
-      console.log(`[Standard Analysis] Returning cached profile for ${channelName}`);
-      return {
-        data: {
-          inferred_niche: cachedProfile.inferred_niche,
-          inferred_audience: cachedProfile.inferred_audience,
-          content_pillars: cachedProfile.content_pillars,
-          tone_of_voice: cachedProfile.tone_of_voice,
-          channelName
-        }
-      };
-    }
-
     // Scrape once
     const videoItems = await scrapeYouTubePage(`${baseUrl}/videos`, 'videos', 10);
     if (videoItems.length === 0) {
@@ -306,22 +290,6 @@ export async function deepAnalyzeChannel(
   const channelName = baseUrl.split('/').pop() || 'Unknown Channel';
   
   try {
-    // Check cache
-    const supabase = await createClient();
-    const { data: cachedProfile } = await supabase.from('profiles').select().eq('username', channelName).single();
-    if (cachedProfile) {
-      console.log(`[Deep Analysis] Returning cached profile for ${channelName}`);
-      return {
-        data: {
-          inferred_niche: cachedProfile.inferred_niche,
-          inferred_audience: cachedProfile.inferred_audience,
-          content_pillars: cachedProfile.content_pillars,
-          tone_of_voice: cachedProfile.tone_of_voice,
-          channelName
-        }
-      };
-    }
-
     // Scrape once
     const pagesToScrape: { path: string; type: 'videos' | 'shorts' | 'playlists' | 'posts'; maxItems: number }[] = [
       { path: '/videos', type: 'videos', maxItems: 10 },
@@ -401,28 +369,21 @@ export async function confirmAndSaveProfile(
   analysisData: AnalysisResult,
   channelUrl: string
 ) {
-  console.log(`[Save Profile] Action started.`);
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { return { error: "You must be logged in to save a profile." }; }
-
   const baseUrl = normalizeYoutubeUrl(channelUrl);
   const username = baseUrl.split('/').pop() || null;
- 
-  const profileData = {
-    id: user.id,
-    username,
-    ...analysisData,
-    updated_at: new Date().toISOString(),
-  };
-  console.log(`[Save Profile] Data prepared for saving:`, profileData);
 
-  const { error } = await supabase.from('profiles').upsert(profileData).eq('id', user.id);
-  if (error) {
-    console.error("[Save Profile] Error saving profile:", error);
-    return { error: error.message };
+  // Persist into the Founder OS "You" model (context.content_profile), not the
+  // legacy profiles table. saveContentProfile handles auth + creating the row.
+  const res = await saveContentProfile({
+    username,
+    niche: analysisData.inferred_niche,
+    audience: analysisData.inferred_audience,
+    pillars: analysisData.content_pillars,
+    tone: analysisData.tone_of_voice,
+  });
+  if (res.error) {
+    return { error: res.error };
   }
 
-  console.log(`[Save Profile] Profile saved successfully for user ${user.id}. Redirecting...`);
   redirect('/onboarding/language');
 }

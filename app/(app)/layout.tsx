@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import {
-  UserIcon,
   SparklesIcon,
   DocumentTextIcon,
   Cog6ToothIcon,
@@ -29,25 +28,30 @@ export default async function AppLayout({
     redirect("/login");
   }
 
+  // Onboarding gate: every (app) page requires a Founder OS model row. A new user
+  // has none → route them through onboarding (which creates it). This replaces the
+  // old per-page profiles check that infinite-looped against a non-existent table.
+  const { data: founderRow } = await supabase
+    .from("founder_model")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (!founderRow) {
+    redirect("/onboarding");
+  }
+
   return (
     <div
       className={`${inter.className} bg-[#0A0F1E] min-h-screen text-[#e5e7eb] flex`}
     >
       <aside className="w-64 bg-black/30 p-6 border-r border-gray-800 flex-shrink-0 hidden md:flex flex-col">
         <div className="text-2xl font-bold mb-10">
-          <Link href="/dashboard">
+          <Link href="/founder">
             <span className="text-white">Pioneer</span>
             <span className="text-indigo-400">Blueprint</span>
           </Link>
         </div>
         <nav className="flex flex-col gap-4">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"
-          >
-            <UserIcon className="w-5 h-5" />
-            <span>Dashboard</span>
-          </Link>
           <Link
             href="/founder"
             className="flex items-center gap-3 p-2 rounded-md hover:bg-white/10 transition-colors"

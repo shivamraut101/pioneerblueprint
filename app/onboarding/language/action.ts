@@ -1,16 +1,9 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { savePrefs } from "@/lib/actions/founder/model";
 
 export async function saveLanguagePreferences(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: "You must be logged in to save preferences." };
-  }
-
   // Parse form fields
   const region = formData.get("region") as string;
   const content_languages_raw = formData.get("content_languages") as string;
@@ -18,34 +11,26 @@ export async function saveLanguagePreferences(formData: FormData) {
   const custom_dialect = formData.get("custom_dialect") as string;
   const app_language = formData.get("app_language") as string;
 
-  // Parse content_languages correctly
   const content_languages = content_languages_raw
-    ? content_languages_raw.split(",").map(l => l.trim()).filter(Boolean)
+    ? content_languages_raw.split(",").map((l) => l.trim()).filter(Boolean)
     : [];
 
-  // Handle dialect
-  const dialect = (dialect_raw === "Other" && custom_dialect) ? custom_dialect : (dialect_raw === "no-dialect" ? "" : dialect_raw);
+  const dialect =
+    dialect_raw === "Other" && custom_dialect
+      ? custom_dialect
+      : dialect_raw === "no-dialect"
+      ? ""
+      : dialect_raw;
 
   if (!region || !app_language || content_languages.length === 0) {
     return { error: "Missing required fields." };
   }
 
-  // Update user profile in Supabase
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      region,
-      content_languages,
-      dialect,
-      app_language,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", user.id);
-
-  if (error) {
-    return { error: error.message };
+  // Persist into the Founder OS "You" model (context.prefs).
+  const res = await savePrefs({ region, content_languages, dialect, app_language });
+  if (res.error) {
+    return { error: res.error };
   }
-  
-  // Redirect to next onboarding step or dashboard
-  redirect("/dashboard");
+
+  redirect("/founder");
 }

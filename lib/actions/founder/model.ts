@@ -9,6 +9,9 @@ import { revalidatePath } from "next/cache";
 import type {
   FounderModel,
   FounderCore,
+  FounderContext,
+  ContentProfile,
+  LanguagePrefs,
   Goal,
   Project,
   Reflection,
@@ -89,6 +92,88 @@ export async function upsertFounderCore(
   }
   revalidatePath("/dashboard");
   revalidatePath("/founder");
+  return { data: data as FounderCore };
+}
+
+// READ: just the core row (lighter than getFounderModel). Used by the onboarding
+// gate and the settings forms. Returns null if the user has no model row yet.
+export async function getFounderCore(): Promise<Result<FounderCore | null>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data, error } = await supabase
+    .from("founder_model")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[getFounderCore]", error);
+    return { error: "Could not load your model." };
+  }
+  return { data: (data as FounderCore) ?? null };
+}
+
+// WRITE: merge the onboarding/settings content profile into context.content_profile.
+// Read-modify-write so we never clobber the rest of context or the core identity.
+export async function saveContentProfile(
+  patch: ContentProfile
+): Promise<Result<FounderCore>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data: existing } = await supabase
+    .from("founder_model")
+    .select("context")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const context: FounderContext = { ...(existing?.context ?? {}) };
+  context.content_profile = { ...(context.content_profile ?? {}), ...patch };
+
+  const { data, error } = await supabase
+    .from("founder_model")
+    .upsert({ id: userId, context }, { onConflict: "id" })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[saveContentProfile]", error);
+    return { error: "Could not save your profile." };
+  }
+  revalidatePath("/founder");
+  revalidatePath("/settings");
+  return { data: data as FounderCore };
+}
+
+// WRITE: merge language/region prefs into context.prefs (same read-modify-write).
+export async function savePrefs(
+  patch: LanguagePrefs
+): Promise<Result<FounderCore>> {
+  const { supabase, userId } = await getUserId();
+  if (!userId) return { error: "You must be logged in." };
+
+  const { data: existing } = await supabase
+    .from("founder_model")
+    .select("context")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const context: FounderContext = { ...(existing?.context ?? {}) };
+  context.prefs = { ...(context.prefs ?? {}), ...patch };
+
+  const { data, error } = await supabase
+    .from("founder_model")
+    .upsert({ id: userId, context }, { onConflict: "id" })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[savePrefs]", error);
+    return { error: "Could not save your preferences." };
+  }
+  revalidatePath("/founder");
+  revalidatePath("/settings");
   return { data: data as FounderCore };
 }
 

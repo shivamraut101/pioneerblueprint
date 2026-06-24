@@ -161,11 +161,11 @@ reads that same dead thin profile. Reconnect both ends to `founder_model` and th
 app stops being "a broken content tool" and becomes "a Founder OS whose funnel is
 content." That is the whole game.
 
-Open schema question to resolve during the bridge: language/region prefs
-(`content_languages`, `dialect`, `region`, `app_language`) have no home in
-founder_os. Cheapest correct answer: store them in `founder_model.context`
-(jsonb) — the "grows without migrations" escape hatch — or a small `prefs` column
-set. Decide before refactoring onboarding.
+Resolved (Phase 1): both the content profile and language/region prefs live in
+`founder_model.context` jsonb (`content_profile` + `prefs`), no migration. They're
+transitional — the brain should eventually derive `content_profile` from the core
+identity, and prefs are settings. Typed in `lib/actions/founder/types.ts`
+(`FounderContext`, `ContentProfile`, `LanguagePrefs`).
 
 ## 6. Sequenced plan (stop the bleeding → close the loop)
 
@@ -181,9 +181,15 @@ tables so the app stops throwing.
 Phase 1: stripping the dead-table references in onboarding/dashboard/settings/Workspace
 (handled as part of the bridge rewire, not blind deletion).
 
-**Phase 1 — Unify the front door (the bridge).**
-Rewire onboarding + settings to write `founder_model` (+ language prefs). Fix/merge
-dashboard into `/founder`. Now a real user can produce a You-model.
+**Phase 1 — Unify the front door (the bridge). DONE.**
+Onboarding (`confirmAndSaveProfile`, `saveLanguagePreferences`) + settings
+(`updateProfile`, ProfileSection, LanguagePreferencesSection) now write/read
+`founder_model.context` (`content_profile` + `prefs`) via new merge-safe actions
+`saveContentProfile` / `savePrefs` / `getFounderCore`. The `(app)` layout gates on
+"has a founder_model row" → `/onboarding` if not (kills the dashboard loop);
+`/dashboard` redirects to `/founder`. No migration needed — prefs/profile live in
+the `context` jsonb. `tsc` clean. Not yet exercised end-to-end in a running app
+(needs a fresh signup through the YouTube scraper).
 
 **Phase 2 — Subordinate content to the funnel.**
 Rewire the surviving generators (Idea/Slate/Workspace) to read `founder_model` and

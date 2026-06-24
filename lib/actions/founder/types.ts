@@ -38,6 +38,31 @@ export type MoveStatus =
 // "grows with me without migrations" escape hatch backed by a jsonb column.
 export type Json = Record<string, unknown>;
 
+// The content profile + language prefs onboarding/settings collect. These are
+// transitional (the brain will eventually derive content_profile from the core
+// identity) and live in founder_model.context jsonb rather than dedicated
+// columns — see docs/architecture.md.
+export type ContentProfile = {
+  username?: string | null;
+  niche?: string | null;
+  audience?: string | null;
+  pillars?: string[] | null;
+  tone?: string | null;
+};
+
+export type LanguagePrefs = {
+  app_language?: string | null;
+  content_languages?: string[] | null;
+  dialect?: string | null;
+  region?: string | null;
+};
+
+export type FounderContext = {
+  content_profile?: ContentProfile;
+  prefs?: LanguagePrefs;
+  [key: string]: unknown;
+};
+
 export type FounderCore = {
   id: string;
   core_capability: string | null;
@@ -47,7 +72,7 @@ export type FounderCore = {
   core_values: string[] | null;
   current_focus: string | null;
   north_star_metric: string | null;
-  context: Json;
+  context: FounderContext;
   created_at: string;
   updated_at: string;
 };

@@ -1,9 +1,8 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { saveContentProfile } from "@/lib/actions/founder/model";
 
-// Define a type for the profile data we expect from the form
+// Shape the SettingsForm sends (legacy field names kept for the form contract).
 type ProfileData = {
     username: string;
     inferred_niche: string;
@@ -15,39 +14,16 @@ type ProfileData = {
 export async function updateProfile(
   profileData: ProfileData
 ): Promise<{ error?: string }> {
-  const supabase = await createClient();
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return { error: "You must be logged in to update your profile." };
+  // Writes into founder_model.context.content_profile (revalidates /founder + /settings).
+  const res = await saveContentProfile({
+    username: profileData.username,
+    niche: profileData.inferred_niche,
+    audience: profileData.inferred_audience,
+    pillars: profileData.content_pillars,
+    tone: profileData.tone_of_voice,
+  });
+  if (res.error) {
+    return { error: res.error };
   }
-
-  console.log(`[Server Action] Updating profile for user: ${user.id}`);
-
-  const { error } = await supabase
-    .from('profiles')
-    .update({
-      username: profileData.username,
-      inferred_niche: profileData.inferred_niche,
-      inferred_audience: profileData.inferred_audience,
-      content_pillars: profileData.content_pillars,
-      tone_of_voice: profileData.tone_of_voice,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', user.id); // Ensure we only update the logged-in user's profile
-
-  if (error) {
-    console.error("Error updating profile:", error);
-    return { error: "Could not update your profile." };
-  }
-
-  // CRITICAL: Revalidate paths
-  // This tells Next.js to clear the cache for these pages, so when the user
-  // navigates to them, they will see the fresh, updated data.
-  revalidatePath('/dashboard');
-  revalidatePath('/settings');
-
-  console.log(`[Server Action] Profile updated successfully for user: ${user.id}`);
-  
-  return {}; // Return an empty object on success
+  return {};
 }
