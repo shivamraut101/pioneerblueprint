@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Workspace } from "@/components/Workspace";
+import { getContentPiece } from "@/lib/actions/founder/model";
 
 // Define the props type explicitly to handle the Promise
 type ContentWorkspacePageProps = {
@@ -11,29 +11,17 @@ export default async function ContentWorkspacePage({ params }: ContentWorkspaceP
   // Resolve the params Promise to get the contentId
   const { contentId } = await params;
 
-  const supabase = await createClient();
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    redirect('/login');
-  }
-
   // Runtime check for safety
-  if (!contentId || typeof contentId !== 'string') {
-    console.error("Invalid or missing contentId param");
-    return redirect('/my-content');
+  if (!contentId || typeof contentId !== "string") {
+    return redirect("/my-content");
   }
 
-  const { data: content, error } = await supabase
-    .from('generated_content')
-    .select('*')
-    .eq('id', contentId)
-    .eq('user_id', user.id)
-    .single();
+  // getContentPiece is scoped to the logged-in user (RLS + user check) and
+  // returns null when the piece does not exist or is not theirs.
+  const { data: content, error } = await getContentPiece(contentId);
 
   if (error || !content) {
-    console.error(`Error fetching content for id: ${contentId}`, error);
-    return redirect('/my-content');
+    return redirect("/my-content");
   }
 
   return <Workspace initialContent={content} />;

@@ -28,6 +28,8 @@ import {
   reiteratePitchEmail,
   generateScriptOutline,
 } from "@/lib/actions";
+import type { ContentResults } from "@/lib/actions";
+import type { ContentPiece } from "@/lib/actions/founder/types";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,38 +71,31 @@ type ThumbnailIdea = {
   elements: string[];
   emotion: string;
 };
-type SavedContent = {
-  id: string;
-  user_id: string;
-  source_idea_title: string;
-  source_idea_description?: string | null;
-  content: string;
-  created_at?: string | null;
-  updated_at?: string | null;
-  shorts_script_content?: string | null;
-  audience_persona?: string | null;
-  seo_pack?: SEOPack | null;
-  repurposed_content?: RepurposedContent | null;
-  social_posts?: SocialPosts | null;
-  pitch_email?: string | null;
-  thumbnail_ideas?: ThumbnailIdea[] | null;
-};
 
 export function Workspace({
   initialContent,
 }: {
-  initialContent: SavedContent;
+  initialContent: ContentPiece;
 }) {
+  // Phase 2: the piece's artifacts live in its results jsonb; identity/funnel
+  // framing is on the content_piece itself.
+  const results = (initialContent.results ?? {}) as ContentResults;
+  const title = initialContent.title;
+  const description =
+    typeof initialContent.metadata?.description === "string"
+      ? initialContent.metadata.description
+      : "";
+  // Bottom-of-funnel (conversion) pieces hide the pure-applause tooling.
+  const showApplause = initialContent.bar !== "bottom";
+
   // --- STATE MANAGEMENT ---
-  const [editableContent, setEditableContent] = useState(
-    initialContent.content
-  );
+  const [editableContent, setEditableContent] = useState(results.script ?? "");
   const [iterationPrompt, setIterationPrompt] = useState("");
   const [isReiterating, setIsReiterating] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
   const [thumbnailIdeas, setThumbnailIdeas] = useState<ThumbnailIdea[]>(
-    initialContent.thumbnail_ideas || []
+    results.thumbnail_ideas || []
   );
   const [isGeneratingThumbs, setIsGeneratingThumbs] = useState(false);
   const [thumbIterationPrompt, setThumbIterationPrompt] = useState("");
@@ -109,7 +104,7 @@ export function Workspace({
   const [thumbsSaveSuccess, setThumbsSaveSuccess] = useState(false);
 
   const [shortsScript, setShortsScript] = useState<string | null>(
-    initialContent.shorts_script_content || null
+    results.shorts_script || null
   );
   const [isGeneratingShorts, setIsGeneratingShorts] = useState(false);
   const [shortsIterationPrompt, setShortsIterationPrompt] = useState("");
@@ -118,7 +113,7 @@ export function Workspace({
   const [shortsSaveSuccess, setShortsSaveSuccess] = useState(false);
 
   const [audiencePersona, setAudiencePersona] = useState<string | null>(
-    initialContent.audience_persona || null
+    results.audience_persona || null
   );
   const [isDefiningAudience, setIsDefiningAudience] = useState(false);
   const [audienceIterationPrompt, setAudienceIterationPrompt] = useState("");
@@ -127,7 +122,7 @@ export function Workspace({
   const [audienceSaveSuccess, setAudienceSaveSuccess] = useState(false);
 
   const [seoPack, setSeoPack] = useState<SEOPack | null>(
-    initialContent.seo_pack || null
+    results.seo_pack || null
   );
   const [isGeneratingSEO, setIsGeneratingSEO] = useState(false);
   const [seoIterationPrompt, setSeoIterationPrompt] = useState("");
@@ -137,7 +132,7 @@ export function Workspace({
 
   const [repurposedContent, setRepurposedContent] =
     useState<RepurposedContent | null>(
-      initialContent.repurposed_content || null
+      results.repurposed_content || null
     );
   const [isGeneratingRepurposed, setIsGeneratingRepurposed] = useState(false);
   const [repurposeIterationPrompt, setRepurposeIterationPrompt] = useState("");
@@ -146,7 +141,7 @@ export function Workspace({
   const [repurposeSaveSuccess, setRepurposeSaveSuccess] = useState(false);
 
   const [socialPosts, setSocialPosts] = useState<SocialPosts | null>(
-    initialContent.social_posts || null
+    results.social_posts || null
   );
   const [isGeneratingSocial, setIsGeneratingSocial] = useState(false);
   const [socialIterationPrompt, setSocialIterationPrompt] = useState("");
@@ -155,7 +150,7 @@ export function Workspace({
   const [socialSaveSuccess, setSocialSaveSuccess] = useState(false);
 
   const [pitchEmail, setPitchEmail] = useState<string | null>(
-    initialContent.pitch_email || null
+    results.pitch_email || null
   );
   const [isGeneratingPitch, setIsGeneratingPitch] = useState(false);
   const [pitchIterationPrompt, setPitchIterationPrompt] = useState("");
@@ -172,8 +167,8 @@ export function Workspace({
     startTransition(async () => {
   setIsGeneratingScript(true);
   const result = await generateScriptOutline({
-    title: initialContent.source_idea_title,
-    description: initialContent.source_idea_description ?? "" 
+    title: title,
+    description: description
   });
     if (result.data) setEditableContent(result.data);
     else if (result.error) alert(result.error);
@@ -207,7 +202,7 @@ export function Workspace({
     startTransition(async () => {
     setIsGeneratingThumbs(true);
     const result = await generateThumbnailIdeas(
-      initialContent.source_idea_title
+      title
     );
     if (result.data) setThumbnailIdeas(result.data);
     else if (result.error) alert(result.error);
@@ -225,7 +220,7 @@ export function Workspace({
     const result = await reiterateThumbnailIdeas(
       thumbnailIdeas,
       thumbIterationPrompt,
-      initialContent.source_idea_title
+      title
     );
     if (result.data) setThumbnailIdeas(result.data);
     else if (result.error) alert(result.error);
@@ -252,7 +247,7 @@ export function Workspace({
     startTransition(async () => {
     setIsGeneratingShorts(true);
     const result = await generateShortsScript(
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setShortsScript(result.data);
@@ -295,7 +290,7 @@ export function Workspace({
     startTransition(async () => {
     setIsDefiningAudience(true);
     const result = await defineTargetAudience(
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setAudiencePersona(result.data);
@@ -341,7 +336,7 @@ export function Workspace({
     startTransition(async () => {
     setIsGeneratingSEO(true);
     const result = await optimizeSEO(
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setSeoPack(result.data);
@@ -359,7 +354,7 @@ export function Workspace({
     const result = await reiterateSEOPack(
       seoPack,
       seoIterationPrompt,
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setSeoPack(result.data);
@@ -386,7 +381,7 @@ export function Workspace({
     startTransition(async () => {
     setIsGeneratingRepurposed(true);
     const result = await repurposeForText(
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setRepurposedContent(result.data);
@@ -404,7 +399,7 @@ export function Workspace({
     const result = await reiterateRepurposedContent(
       repurposedContent,
       repurposeIterationPrompt,
-      initialContent.source_idea_title
+      title
     );
     if (result.data) setRepurposedContent(result.data);
     else if (result.error) alert(result.error);
@@ -433,7 +428,7 @@ export function Workspace({
     startTransition(async () => {
     setIsGeneratingSocial(true);
     const result = await draftSocialPosts(
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setSocialPosts(result.data);
@@ -451,7 +446,7 @@ export function Workspace({
     const result = await reiterateSocialPosts(
       socialPosts,
       socialIterationPrompt,
-      initialContent.source_idea_title
+      title
     );
     if (result.data) setSocialPosts(result.data);
     else if (result.error) alert(result.error);
@@ -477,7 +472,7 @@ export function Workspace({
     startTransition(async () => {
     setIsGeneratingPitch(true);
     const result = await draftPitchEmail(
-      initialContent.source_idea_title,
+      title,
       editableContent
     );
     if (result.data) setPitchEmail(result.data);
@@ -518,24 +513,29 @@ export function Workspace({
     <div className="animate-fade-in">
       <header className="mb-8">
         <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white">
-          {initialContent.source_idea_title}
+          {title}
         </h1>
         <p className="mt-4 text-lg text-gray-400">
           Use the tools below to develop this idea into a finished piece of
           content.
         </p>
+        {!showApplause && (
+          <p className="mt-2 text-sm text-amber-300/80">
+            Bottom-of-funnel piece — applause tabs (thumbnails / SEO / social / pitch) hidden; focus is conversion.
+          </p>
+        )}
       </header>
 
       <Tabs defaultValue="script" className="w-full">
-        <TabsList className="grid w-full grid-cols-8">
+        <TabsList className={`grid w-full ${showApplause ? "grid-cols-8" : "grid-cols-4"}`}>
           <TabsTrigger value="script">Script</TabsTrigger>
           <TabsTrigger value="shorts">Shorts/Reels</TabsTrigger>
-          <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>
+          {showApplause && <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>}
           <TabsTrigger value="audience">Audience</TabsTrigger>
-          <TabsTrigger value="seo">SEO</TabsTrigger>
+          {showApplause && <TabsTrigger value="seo">SEO</TabsTrigger>}
           <TabsTrigger value="repurpose">Repurpose</TabsTrigger>
-          <TabsTrigger value="social">Social Posts</TabsTrigger>
-          <TabsTrigger value="pitch">Pitch Email</TabsTrigger>
+          {showApplause && <TabsTrigger value="social">Social Posts</TabsTrigger>}
+          {showApplause && <TabsTrigger value="pitch">Pitch Email</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="script" className="mt-4">
@@ -656,6 +656,7 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        {showApplause && (
         <TabsContent value="thumbnails" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
@@ -720,6 +721,7 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        )}
         <TabsContent value="audience" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
@@ -807,6 +809,7 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        {showApplause && (
         <TabsContent value="seo" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
@@ -828,12 +831,12 @@ export function Workspace({
                       Suggested Titles
                     </Label>
                     <div className="mt-2 space-y-2">
-                      {seoPack.suggested_titles?.map((title, i) => (
+                      {seoPack.suggested_titles?.map((t, i) => (
                         <p
                           key={i}
                           className="text-sm p-3 bg-background rounded-md border"
                         >
-                          {title}
+                          {t}
                         </p>
                       ))}
                     </div>
@@ -943,6 +946,7 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        )}
         <TabsContent value="repurpose" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
@@ -1064,6 +1068,7 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        {showApplause && (
         <TabsContent value="social" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
@@ -1181,6 +1186,8 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        )}
+        {showApplause && (
         <TabsContent value="pitch" className="mt-4">
           <Card className="bg-card border-border">
             <CardHeader>
@@ -1266,6 +1273,7 @@ export function Workspace({
             )}
           </Card>
         </TabsContent>
+        )}
       </Tabs>
     </div>
   );
